@@ -296,8 +296,8 @@ function renderDetails() {
 function renderFoot() {
   $('#update-link').hidden = !state.update;
   if (state.update) $('#update-link').textContent = tr('UpdateAvail', { x: state.update.version });
-  $('#foot').innerHTML = `Torrentry ${esc(state.info.version)}` +
-    (state.info.canEncrypt ? '' : `<br><span class="warn">${esc(plain('NoKeyring'))}</span>`);
+  // Versionen står i titellinjen og under "Om"
+  $('#foot').innerHTML = state.info.canEncrypt ? '' : `<span class="warn">${esc(plain('NoKeyring'))}</span>`;
 }
 
 // Ser efter en nyere udgivelse på GitHub (ved start og hver 12. time); fejl ignoreres
