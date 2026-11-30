@@ -459,6 +459,17 @@ function aboutDialog() {
   });
 }
 
+// Sender valgene og de oversatte menutekster til systembakken
+const syncTray = () => api.setTray({ ...state.info.tray, show: plain('TrayShow'), quit: plain('MenuQuit') });
+function settingsMenu(el) {
+  const r = el.getBoundingClientRect();
+  const toggle = (k) => { state.info.tray[k] = !state.info.tray[k]; syncTray(); };
+  showCtx([
+    { label: plain('MinToTray'), check: state.info.tray.minimize, run: () => toggle('minimize') },
+    { label: plain('CloseToTray'), check: state.info.tray.close, run: () => toggle('close') },
+  ], r.left, r.top - 90);
+}
+
 function cmd(name, el) {
   switch (name) {
     case 'sidebar': ui.sidebar = !ui.sidebar; saveUi(); applyLayout(); break;
@@ -622,6 +633,7 @@ async function setLanguage(lang) {
   applyI18n();
   renderHead();
   renderFoot();
+  syncTray();
   if (state.editing) { $('#editor-title').textContent = plain(state.editing.id ? 'SrvEdit' : 'SrvNew'); editorTypeChanged(); }
   renderAll();
 }
@@ -643,6 +655,7 @@ function wire() {
   });
   $('#btn-new-server').onclick = () => openEditor(null);
   $('#btn-about').onclick = () => aboutDialog();
+  $('#btn-settings').onclick = (e) => { e.stopPropagation(); settingsMenu(e.currentTarget); };
 
   // Servere
   $('#server-list').addEventListener('click', (e) => {
@@ -884,6 +897,7 @@ async function init() {
   applyLayout();
   renderHead();
   renderFoot();
+  syncTray();
   await loadServers();
   const s = state.servers.find((x) => x.id === state.info.selected) || state.servers[0];
   if (s) selectServer(s.id);

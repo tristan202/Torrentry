@@ -117,11 +117,17 @@ window.api = {
       canEncrypt: true,
       lang: p.lang || I18N.detect(navigator.language),
       selected: p.selected || null,
+      tray: { minimize: !!p.minToTray, close: !!p.closeToTray },
       types: Object.fromEntries(Object.entries(backends.TYPES).map(([k, v]) => [k, { name: v.name, example: v.example, passOnly: v.passOnly }])),
     };
   }),
   setLang: wrap((l) => writePrefs({ lang: l })),
   setSelected: wrap((id) => writePrefs({ selected: id })),
+  // Minimér/luk til systembakken; show/quit er de oversatte menutekster
+  setTray: wrap(async ({ minimize, close, show, quit }) => {
+    await writePrefs({ minToTray: minimize, closeToTray: close });
+    await invoke('set_tray', { minimize, close, showLabel: show, quitLabel: quit });
+  }),
 
   listServers: wrap(async () => Promise.all((await readServers()).map(sanitize))),
   saveServer: wrap(async (input) => {

@@ -197,6 +197,10 @@
     DropHint: { da: 'Slip .torrent-filer eller magnet-links for at tilføje dem', en: 'Drop .torrent files or magnet links to add them', de: 'Lege .torrent-Dateien oder Magnet-Links ab, um sie hinzuzufügen', fr: 'Déposez des fichiers .torrent ou des liens magnet pour les ajouter', it: 'Rilascia file .torrent o link magnet per aggiungerli', es: 'Suelta archivos .torrent o enlaces magnet para añadirlos', sv: 'Släpp .torrent-filer eller magnetlänkar för att lägga till dem' },
     MsgAdded: { da: ['{n} torrent tilføjet', '{n} torrents tilføjet'], en: ['{n} torrent added', '{n} torrents added'], de: ['{n} Torrent hinzugefügt', '{n} Torrents hinzugefügt'], fr: ['{n} torrent ajouté', '{n} torrents ajoutés'], it: ['{n} torrent aggiunto', '{n} torrent aggiunti'], es: ['{n} torrent añadido', '{n} torrents añadidos'], sv: ['{n} torrent tillagd', '{n} torrents tillagda'] },
     SelCount: { da: ['{n} valgt', '{n} valgt'], en: ['{n} selected', '{n} selected'], de: ['{n} ausgewählt', '{n} ausgewählt'], fr: ['{n} sélectionné', '{n} sélectionnés'], it: ['{n} selezionato', '{n} selezionati'], es: ['{n} seleccionado', '{n} seleccionados'], sv: ['{n} markerad', '{n} markerade'] },
+    Settings: { da: 'Indstillinger', en: 'Settings', de: 'Einstellungen', fr: 'Paramètres', it: 'Impostazioni', es: 'Ajustes', sv: 'Inställningar' },
+    MinToTray: { da: 'Minimér til systembakken', en: 'Minimize to tray', de: 'In den Infobereich minimieren', fr: 'Réduire dans la zone de notification', it: "Riduci nell'area di notifica", es: 'Minimizar a la bandeja', sv: 'Minimera till meddelandefältet' },
+    CloseToTray: { da: 'Luk til systembakken', en: 'Close to tray', de: 'Beim Schließen in den Infobereich', fr: 'Fermer dans la zone de notification', it: "Chiudi nell'area di notifica", es: 'Cerrar a la bandeja', sv: 'Stäng till meddelandefältet' },
+    TrayShow: { da: 'Vis Torrentry', en: 'Show Torrentry', de: 'Torrentry anzeigen', fr: 'Afficher Torrentry', it: 'Mostra Torrentry', es: 'Mostrar Torrentry', sv: 'Visa Torrentry' },
   };
 
   let lang = 'en';

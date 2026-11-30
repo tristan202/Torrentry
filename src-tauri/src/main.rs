@@ -4,8 +4,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{collections::HashMap, fs, path::PathBuf, sync::Mutex, sync::OnceLock, time::Duration};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_window_state::StateFlags;
 
 #[derive(serde::Serialize)]
 struct HttpResp {
@@ -200,6 +204,35 @@ fn take_opened(state: tauri::State<Pending>) -> Opened {
     std::mem::take(&mut *state.0.lock().unwrap())
 }
 
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+// Systembakken: ikonet vises kun, når "minimér" eller "luk" til bakken er slået til
+struct Tray {
+    minimize: AtomicBool,
+    close: AtomicBool,
+    show: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+fn set_tray(app: AppHandle, minimize: bool, close: bool, show_label: String, quit_label: String) -> Result<(), String> {
+    let t = app.state::<Tray>();
+    t.minimize.store(minimize, Ordering::Relaxed);
+    t.close.store(close, Ordering::Relaxed);
+    let _ = t.show.set_text(show_label);
+    let _ = t.quit.set_text(quit_label);
+    if let Some(icon) = app.tray_by_id("main") {
+        icon.set_visible(minimize || close).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         // Kun én instans – en ny start henter det kørende vindue frem og
@@ -207,22 +240,52 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             collect(app, &argv);
             let _ = app.emit("opened", ());
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
+            show_main(app);
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Synligheden gemmes ikke – ellers starter appen skjult, hvis den blev lukket fra bakken
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(StateFlags::all() & !StateFlags::VISIBLE).build())
         .manage(Pending(Mutex::new(Opened::default())))
         .setup(|app| {
             collect(app.handle(), &std::env::args().collect::<Vec<_>>());
             if let Some(w) = app.get_webview_window("main") {
                 w.set_title(&format!("Torrentry {}", app.package_info().version))?;
             }
+            let show = MenuItem::with_id(app, "show", "Torrentry", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let icon = TrayIconBuilder::with_id("main")
+                .icon(app.default_window_icon().cloned().ok_or("intet ikon")?)
+                .tooltip("Torrentry")
+                .menu(&Menu::with_items(app, &[&show, &quit])?)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id.as_ref() {
+                    "show" => show_main(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|t, e| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        show_main(t.app_handle());
+                    }
+                })
+                .build(app)?;
+            icon.set_visible(false)?;
+            app.manage(Tray { minimize: AtomicBool::new(false), close: AtomicBool::new(false), show, quit });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![http, read_data, write_data, secret_get, secret_set, electron_decrypt, take_opened])
+        .on_window_event(|w, e| {
+            let t = w.state::<Tray>();
+            match e {
+                WindowEvent::CloseRequested { api, .. } if t.close.load(Ordering::Relaxed) => {
+                    api.prevent_close();
+                    let _ = w.hide();
+                }
+                WindowEvent::Resized(_) if t.minimize.load(Ordering::Relaxed) && w.is_minimized().unwrap_or(false) => {
+                    let _ = w.hide();
+                }
+                _ => {}
+            }
+        })
+        .invoke_handler(tauri::generate_handler![http, read_data, write_data, secret_get, secret_set, electron_decrypt, take_opened, set_tray])
         .run(tauri::generate_context!())
         .expect("Torrentry kunne ikke starte");
 }
