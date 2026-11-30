@@ -1,7 +1,7 @@
 {
   "name": "torrentry",
   "productName": "Torrentry",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Torrentry – a remote control for rTorrent, qBittorrent, Transmission and Deluge",
   "author": "Allan",
   "private": true,

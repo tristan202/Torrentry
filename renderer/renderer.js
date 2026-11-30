@@ -294,8 +294,17 @@ function renderDetails() {
 }
 
 function renderFoot() {
+  $('#update-link').hidden = !state.update;
+  if (state.update) $('#update-link').textContent = tr('UpdateAvail', { x: state.update.version });
   $('#foot').innerHTML = `Torrentry ${esc(state.info.version)}` +
     (state.info.canEncrypt ? '' : `<br><span class="warn">${esc(plain('NoKeyring'))}</span>`);
+}
+
+// Ser efter en nyere udgivelse på GitHub (ved start og hver 12. time); fejl ignoreres
+async function checkUpdate() {
+  if (!state.info.autoUpdate) return;
+  state.update = (await api.checkUpdate()).value || null;
+  renderFoot();
 }
 
 // ---------- Hentning ----------
@@ -467,7 +476,16 @@ function settingsMenu(el) {
   showCtx([
     { label: plain('MinToTray'), check: state.info.tray.minimize, run: () => toggle('minimize') },
     { label: plain('CloseToTray'), check: state.info.tray.close, run: () => toggle('close') },
-  ], r.left, r.top - 90);
+    '-',
+    {
+      label: plain('AutoUpdate'), check: state.info.autoUpdate,
+      run: () => {
+        state.info.autoUpdate = !state.info.autoUpdate;
+        api.setAutoUpdate(state.info.autoUpdate);
+        if (state.info.autoUpdate) checkUpdate(); else { state.update = null; renderFoot(); }
+      },
+    },
+  ], r.left, r.top - 130);
 }
 
 function cmd(name, el) {
@@ -655,6 +673,7 @@ function wire() {
   });
   $('#btn-new-server').onclick = () => openEditor(null);
   $('#btn-about').onclick = () => aboutDialog();
+  $('#update-link').onclick = (e) => { e.preventDefault(); api.openUrl(state.update.url); };
   $('#btn-settings').onclick = (e) => { e.stopPropagation(); settingsMenu(e.currentTarget); };
 
   // Servere
@@ -898,6 +917,8 @@ async function init() {
   renderHead();
   renderFoot();
   syncTray();
+  checkUpdate();
+  setInterval(checkUpdate, 12 * 3600e3);
   await loadServers();
   const s = state.servers.find((x) => x.id === state.info.selected) || state.servers[0];
   if (s) selectServer(s.id);

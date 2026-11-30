@@ -200,6 +200,8 @@
     Settings: { da: 'Indstillinger', en: 'Settings', de: 'Einstellungen', fr: 'Paramètres', it: 'Impostazioni', es: 'Ajustes', sv: 'Inställningar' },
     MinToTray: { da: 'Minimér til systembakken', en: 'Minimize to tray', de: 'In den Infobereich minimieren', fr: 'Réduire dans la zone de notification', it: "Riduci nell'area di notifica", es: 'Minimizar a la bandeja', sv: 'Minimera till meddelandefältet' },
     CloseToTray: { da: 'Luk til systembakken', en: 'Close to tray', de: 'Beim Schließen in den Infobereich', fr: 'Fermer dans la zone de notification', it: "Chiudi nell'area di notifica", es: 'Cerrar a la bandeja', sv: 'Stäng till meddelandefältet' },
+    AutoUpdate: { da: 'Søg automatisk efter opdateringer', en: 'Check for updates automatically', de: 'Automatisch nach Updates suchen', fr: 'Rechercher automatiquement les mises à jour', it: 'Cerca aggiornamenti automaticamente', es: 'Buscar actualizaciones automáticamente', sv: 'Sök efter uppdateringar automatiskt' },
+    UpdateAvail: { da: 'Version {x} er klar – hent den', en: 'Version {x} is available – download', de: 'Version {x} ist verfügbar – herunterladen', fr: 'La version {x} est disponible – télécharger', it: 'La versione {x} è disponibile – scarica', es: 'La versión {x} está disponible – descargar', sv: 'Version {x} finns – ladda ner' },
     TrayShow: { da: 'Vis Torrentry', en: 'Show Torrentry', de: 'Torrentry anzeigen', fr: 'Afficher Torrentry', it: 'Mostra Torrentry', es: 'Mostrar Torrentry', sv: 'Visa Torrentry' },
   };
 

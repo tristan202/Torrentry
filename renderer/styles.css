@@ -65,6 +65,8 @@ svg.fill { fill: currentColor; stroke: none; }
 .sidebar-foot { padding: 10px 12px 10px 16px; font-size: 12px; color: var(--muted); border-top: 1px solid #1a1d2a; display: flex; align-items: flex-end; gap: 6px; }
 .sidebar-foot #foot { flex: 1; min-width: 0; }
 .sidebar-foot .warn { color: var(--warn); }
+#update-link { margin: 0 10px 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(91,141,239,.14); border: 1px solid rgba(91,141,239,.35); color: #a9c3ff; font-size: 12.5px; text-decoration: none; }
+#update-link:hover { background: rgba(91,141,239,.24); color: #fff; }
 .foot-btn { padding: 3px 5px; }
 .lang-pick { display: flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer; }
 .lang-icon { font-size: 12px; opacity: .8; }
