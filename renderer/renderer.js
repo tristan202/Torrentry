@@ -485,7 +485,12 @@ function settingsMenu(el) {
         if (state.info.autoUpdate) checkUpdate(); else { state.update = null; renderFoot(); }
       },
     },
-  ], r.left, r.top - 130);
+    '-',
+    { label: plain('lang.label'), disabled: true },
+    ...Object.entries(I18N.LANGS).map(([k, name]) => ({ label: name, check: I18N.lang === k, run: () => setLanguage(k) })),
+  ], r.left, r.top);
+  // Menuen åbner opad fra knappen
+  $('#ctx').style.top = Math.max(4, r.top - $('#ctx').offsetHeight - 6) + 'px';
 }
 
 function cmd(name, el) {
@@ -646,7 +651,6 @@ function applyI18n() {
 }
 async function setLanguage(lang) {
   I18N.setLang(lang);
-  $('#lang-select').value = I18N.lang;
   await api.setLang(I18N.lang); // fejl fra klienterne følger med
   applyI18n();
   renderHead();
@@ -663,8 +667,6 @@ function applyLayout() {
 
 // ---------- Hændelser ----------
 function wire() {
-  $('#lang-select').innerHTML = Object.entries(I18N.LANGS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
-  $('#lang-select').onchange = (e) => setLanguage(e.target.value);
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#ctx')) hideCtx();
@@ -911,7 +913,6 @@ async function init() {
   state.info = unwrap(await api.info());
   I18N.setLang(state.info.lang);
   wire();
-  $('#lang-select').value = I18N.lang;
   applyI18n();
   applyLayout();
   renderHead();

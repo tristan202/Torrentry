@@ -68,9 +68,6 @@ svg.fill { fill: currentColor; stroke: none; }
 #update-link { margin: 0 10px 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(91,141,239,.14); border: 1px solid rgba(91,141,239,.35); color: #a9c3ff; font-size: 12.5px; text-decoration: none; }
 #update-link:hover { background: rgba(91,141,239,.24); color: #fff; }
 .foot-btn { padding: 3px 5px; }
-.lang-pick { display: flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer; }
-.lang-icon { font-size: 12px; opacity: .8; }
-#lang-select { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 3px 4px; font-size: 12px; cursor: pointer; }
 
 .avatar { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; display: grid; place-items: center; font-weight: 700; font-size: 11.5px; color: #fff; }
 
