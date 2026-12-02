@@ -75,6 +75,9 @@ function fromInput(input) {
     url: backends.normalizeUrl(type, input.url),
     user: backends.TYPES[type].passOnly ? '' : String(input.user || ''),
     noSSL: !!input.noSSL,
+    // Seedgrænse i døgn (0 = ingen); bagefter slettes torrent og data, eller kun torrenten
+    seedDays: Math.max(0, Number(String(input.seedDays || '').replace(',', '.')) || 0),
+    seedDelete: input.seedDelete === 'torrent' ? 'torrent' : 'data',
   };
   if (!s.name || !/^https?:\/\/./i.test(s.url)) throw new Error(t('MsgFillNameUrl'));
   return s;
@@ -165,6 +168,22 @@ window.api = {
       try { details = await c.details(det.kind, det.hash); } catch (e) { detailsError = String(e.message || e); }
     }
     return { torrents, details, detailsError };
+  }),
+  // Fjerner færdige torrents, der har seedet længere end serverens grænse.
+  // Giver [{ server, count, warn }] for de servere, hvor noget blev fjernet
+  seedCleanup: wrap(async () => {
+    const out = [];
+    for (const s of await readServers()) {
+      if (!(s.seedDays > 0)) continue;
+      try {
+        const c = await client(s.id);
+        const old = (await c.list()).filter((x) => x.complete && x.seedSecs >= s.seedDays * 86400);
+        if (!old.length) continue;
+        const r = await c.remove(old.map((x) => x.hash), s.seedDelete !== 'torrent');
+        out.push({ server: s.name, count: old.length, warn: r?.warn || '' });
+      } catch { /* serveren svarer ikke; prøves igen næste gang */ }
+    }
+    return out;
   }),
   action: wrap(async (id, act, hashes) => (await client(id)).action(act, hashes)),
   remove: wrap(async (id, hashes, withData) => (await client(id)).remove(hashes, withData)),

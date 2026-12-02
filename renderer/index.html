@@ -108,6 +108,11 @@
         <label id="user-wrap"><span data-i18n="SrvUser"></span><input name="user" spellcheck="false" /></label>
         <label><span data-i18n="SrvPass"></span><input name="pass" type="password" /></label>
         <label class="check"><input type="checkbox" name="noSSL" /> <span data-i18n="SrvNoSSL"></span></label>
+        <label><span data-i18n="SrvSeedDays"></span><input name="seedDays" inputmode="decimal" data-i18n-ph="SrvSeedNone" /></label>
+        <label><span data-i18n="SrvSeedThen"></span><select name="seedDelete">
+          <option value="data" data-i18n="SrvSeedData"></option>
+          <option value="torrent" data-i18n="SrvSeedTorrent"></option>
+        </select></label>
         <p class="hint" id="encrypt-hint" hidden data-i18n="NoKeyring"></p>
         <p class="form-error" id="form-error" hidden></p>
         <footer class="panel-foot">

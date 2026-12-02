@@ -622,6 +622,8 @@ function openEditor(s) {
   f.pass.value = '';
   f.pass.placeholder = s && s.hasPassword ? plain('PassKeep') : '';
   f.noSSL.checked = !!(s && s.noSSL);
+  f.seedDays.value = s && s.seedDays ? s.seedDays : '';
+  f.seedDelete.value = s && s.seedDelete === 'torrent' ? 'torrent' : 'data';
   $('#btn-delete').hidden = !s;
   $('#encrypt-hint').hidden = state.info.canEncrypt;
   $('#form-error').hidden = true;
@@ -632,7 +634,7 @@ function openEditor(s) {
 const closeEditor = () => { $('#editor').hidden = true; state.editing = null; };
 function editorInput() {
   const f = $('#server-form');
-  return { id: state.editing.id, type: f.type.value, name: f.name.value, url: f.url.value, user: f.user.value, pass: f.pass.value, noSSL: f.noSSL.checked };
+  return { id: state.editing.id, type: f.type.value, name: f.name.value, url: f.url.value, user: f.user.value, pass: f.pass.value, noSSL: f.noSSL.checked, seedDays: f.seedDays.value, seedDelete: f.seedDelete.value };
 }
 async function saveEditor() {
   const r = await api.saveServer(editorInput());
@@ -929,6 +931,16 @@ function wire() {
   });
 }
 
+// Seedgrænser (sat pr. server) håndhæves for alle servere hvert 5. minut, mens Torrentry kører
+async function seedCleanup() {
+  const r = (await api.seedCleanup()).value || [];
+  for (const x of r) {
+    toast(tr('SeedRemoved', { x: x.count, y: x.server }));
+    if (x.warn) toast(x.warn, 'error');
+  }
+  if (r.length) poll();
+}
+
 // ---------- Start ----------
 async function init() {
   state.info = unwrap(await api.info());
@@ -941,6 +953,8 @@ async function init() {
   syncTray();
   setTimeout(() => checkUpdate(), 5000);
   setInterval(() => checkUpdate(), 12 * 3600e3);
+  setTimeout(seedCleanup, 15000);
+  setInterval(seedCleanup, 5 * 60e3);
   await loadServers();
   const s = state.servers.find((x) => x.id === state.info.selected) || state.servers[0];
   if (s) selectServer(s.id);
