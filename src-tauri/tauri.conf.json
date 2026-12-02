@@ -29,11 +29,17 @@
   "plugins": {
     "deep-link": {
       "desktop": { "schemes": ["magnet"] }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBFQzFCNjU0MUFENDlCREIKUldUYm05UWFWTGJCRHN4MG52bFJOQjBTRkF0UWNOdURaVVp5TlBmRk9heXdYTVRod3ZOTjlrWXMK",
+      "endpoints": ["https://github.com/tristan202/torrentry-electron/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "icon": ["icons/icon.ico"],
     "fileAssociations": [
       { "ext": ["torrent"], "name": "Torrentry.torrent", "description": "Torrent file", "mimeType": "application/x-bittorrent" }

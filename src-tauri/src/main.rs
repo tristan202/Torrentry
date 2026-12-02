@@ -199,15 +199,6 @@ fn collect(app: &AppHandle, args: &[String]) {
     }
 }
 
-// Åbner udgivelsessiden i standardbrowseren; kun Torrentrys egne GitHub-sider
-#[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
-    if !url.starts_with("https://github.com/tristan202/torrentry-electron/") {
-        return Err(format!("ugyldig adresse: {url}"));
-    }
-    std::process::Command::new("explorer").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
-}
-
 #[tauri::command]
 fn take_opened(state: tauri::State<Pending>) -> Opened {
     std::mem::take(&mut *state.0.lock().unwrap())
@@ -252,6 +243,7 @@ fn main() {
             show_main(app);
         }))
         // Synligheden gemmes ikke – ellers starter appen skjult, hvis den blev lukket fra bakken
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(StateFlags::all() & !StateFlags::VISIBLE).build())
         .manage(Pending(Mutex::new(Opened::default())))
         .setup(|app| {
@@ -294,7 +286,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![http, read_data, write_data, secret_get, secret_set, electron_decrypt, take_opened, set_tray, open_url])
+        .invoke_handler(tauri::generate_handler![http, read_data, write_data, secret_get, secret_set, electron_decrypt, take_opened, set_tray])
         .run(tauri::generate_context!())
         .expect("Torrentry kunne ikke starte");
 }

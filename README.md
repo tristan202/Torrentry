@@ -17,6 +17,8 @@ Build the Windows installer (ends up in `src-tauri/target/release/bundle/nsis/`)
 npm run dist
 ```
 
+The build also signs the update files that the in-app updater downloads, so it needs the private signing key: set `TAURI_SIGNING_PRIVATE_KEY` to the key file (`%USERPROFILE%\.tauri	orrentry.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` to an empty string before building. The public key is in `src-tauri/tauri.conf.json`. A release needs the installer, its `.sig` file and a `latest.json` uploaded to GitHub; the app reads `latest.json` from the latest release. Keep the key safe: without it, installed copies can't be updated in-app.
+
 ## Features
 
 - Several servers in the sidebar; click one to switch. rTorrent (XML-RPC), qBittorrent (WebUI API v2), Transmission (RPC) and Deluge (Web UI) are supported.
@@ -28,6 +30,9 @@ npm run dist
 - Start, stop, recheck, remove, or remove with data (with confirmation).
 - Test connection from the server editor or the error banner.
 - Passwords are stored in Windows Credential Manager.
+- Opens magnet links from the browser and .torrent files from Explorer.
+- Minimize to tray and close to tray, each optional.
+- Updates itself: checks GitHub at startup and every 12 hours and asks before installing. The automatic check can be turned off in the settings menu (gear button), which also has **Check for updates now**.
 - 7 languages: Danish, English, German, French, Italian, Spanish and Swedish.
 
 On first start, servers, passwords and language are taken from 2.x (`%APPDATA%\Torrentry\servers.json`), or else from the PureBasic version's `servers.ini`. The old files are left untouched, so 2.x keeps working.

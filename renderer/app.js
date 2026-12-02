@@ -4,17 +4,10 @@
 // Windows' legitimationsadministrator.
 /* global I18N */
 import * as backends from './backends/index.js';
-import { unb64, request } from './backends/common.js';
+import { unb64 } from './backends/common.js';
 
 const { invoke } = window.__TAURI__.core;
 const t = (k, v) => I18N.t(k, v);
-const RELEASES = 'https://api.github.com/repos/tristan202/torrentry-electron/releases/latest';
-// Er version a nyere end b? ("3.10.0" > "3.9.1")
-export function newer(a, b) {
-  const x = a.split('.').map(Number), y = b.split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-  return false;
-}
 
 // ---------- Lager (i %APPDATA%\Torrentry, samme mappe som før) ----------
 const SERVERS = 'Torrentry/servers.v3.json'; // 2.x's servers.json røres ikke
@@ -133,15 +126,9 @@ window.api = {
   setSelected: wrap((id) => writePrefs({ selected: id })),
   // Minimér/luk til systembakken; show/quit er de oversatte menutekster
   setAutoUpdate: wrap((on) => writePrefs({ autoUpdate: on })),
-  // Nyeste udgivelse på GitHub som { version, url }, eller null hvis denne er nyest
-  checkUpdate: wrap(async () => {
-    const r = await request(RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
-    if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
-    const j = JSON.parse(r.text);
-    const v = String(j.tag_name || '').replace(/^v/, '');
-    return newer(v, await window.__TAURI__.app.getVersion()) ? { version: v, url: j.html_url } : null;
-  }),
-  openUrl: wrap((url) => invoke('open_url', { url })),
+  // Ny version (Tauri-updateren læser latest.json på den nyeste GitHub-udgivelse)?
+  // Giver et Update-objekt med downloadAndInstall(), eller null – også hvis tjekket fejler
+  checkUpdate: () => window.__TAURI__.updater.check().catch(() => null),
   setTray: wrap(async ({ minimize, close, show, quit }) => {
     await writePrefs({ minToTray: minimize, closeToTray: close });
     await invoke('set_tray', { minimize, close, showLabel: show, quitLabel: quit });

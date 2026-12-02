@@ -294,17 +294,36 @@ function renderDetails() {
 }
 
 function renderFoot() {
-  $('#update-link').hidden = !state.update;
-  if (state.update) $('#update-link').textContent = tr('UpdateAvail', { x: state.update.version });
   // Versionen står i titellinjen og under "Om"
   $('#foot').innerHTML = state.info.canEncrypt ? '' : `<span class="warn">${esc(plain('NoKeyring'))}</span>`;
 }
 
-// Ser efter en nyere udgivelse på GitHub (ved start og hver 12. time); fejl ignoreres
-async function checkUpdate() {
-  if (!state.info.autoUpdate) return;
-  state.update = (await api.checkUpdate()).value || null;
-  renderFoot();
+// Ser efter en ny version ved start og hver 12. time og spørger før den installeres.
+// manual = "Søg efter opdateringer nu": spørger også, når det automatiske tjek er slået fra
+let updateAsked = false;
+async function checkUpdate(manual = false) {
+  if (!manual && (updateAsked || !state.info.autoUpdate)) return;
+  const u = await api.checkUpdate();
+  if (!u) { if (manual) toast(plain('UpdNone')); return; }
+  updateAsked = true;
+  const go = await openModal({
+    title: tr('UpdTitle', { x: u.version }),
+    body: `<p>${esc(tr('UpdText'))}</p>`,
+    buttons: [{ label: plain('UpdLater'), v: null }, { label: plain('UpdGo'), v: 'go', cls: 'btn-primary' }],
+  });
+  if (go !== 'go') return;
+  const t = toast(tr('UpdLoading', { x: 0 }), '', 0);
+  let total = 0, got = 0;
+  try {
+    // Installeren lukker Torrentry, opdaterer og starter den igen
+    await u.downloadAndInstall((ev) => {
+      if (ev.event === 'Started') total = ev.data.contentLength || 0;
+      if (ev.event === 'Progress') { got += ev.data.chunkLength; t.textContent = tr('UpdLoading', { x: total ? Math.round((got / total) * 100) : '…' }); }
+    });
+  } catch (e) {
+    t.remove();
+    toast(tr('UpdFailed', { x: String(e?.message || e) }), 'error');
+  }
 }
 
 // ---------- Hentning ----------
@@ -375,12 +394,14 @@ function selectRange(a, b, add) {
 }
 
 // ---------- Kommandoer ----------
-function toast(text, kind = '') {
+// ms = 0: beskeden bliver stående, til den fjernes
+function toast(text, kind = '', ms = kind === 'error' ? 7000 : 3500) {
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   el.textContent = text;
   $('#toasts').append(el);
-  setTimeout(() => el.remove(), kind === 'error' ? 7000 : 3500);
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
 }
 
 function needServer() {
@@ -482,9 +503,10 @@ function settingsMenu(el) {
       run: () => {
         state.info.autoUpdate = !state.info.autoUpdate;
         api.setAutoUpdate(state.info.autoUpdate);
-        if (state.info.autoUpdate) checkUpdate(); else { state.update = null; renderFoot(); }
+        if (state.info.autoUpdate) checkUpdate();
       },
     },
+    { label: plain('CheckNow'), run: () => checkUpdate(true) },
     '-',
     { label: plain('lang.label'), disabled: true },
     ...Object.entries(I18N.LANGS).map(([k, name]) => ({ label: name, check: I18N.lang === k, run: () => setLanguage(k) })),
@@ -675,7 +697,6 @@ function wire() {
   });
   $('#btn-new-server').onclick = () => openEditor(null);
   $('#btn-about').onclick = () => aboutDialog();
-  $('#update-link').onclick = (e) => { e.preventDefault(); api.openUrl(state.update.url); };
   $('#btn-settings').onclick = (e) => { e.stopPropagation(); settingsMenu(e.currentTarget); };
 
   // Servere
@@ -918,8 +939,8 @@ async function init() {
   renderHead();
   renderFoot();
   syncTray();
-  checkUpdate();
-  setInterval(checkUpdate, 12 * 3600e3);
+  setTimeout(() => checkUpdate(), 5000);
+  setInterval(() => checkUpdate(), 12 * 3600e3);
   await loadServers();
   const s = state.servers.find((x) => x.id === state.info.selected) || state.servers[0];
   if (s) selectServer(s.id);
