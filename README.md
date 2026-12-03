@@ -60,17 +60,16 @@ On first start, servers, passwords and language are taken from 2.x (`%APPDATA%\T
 
 The phone version is built from the same code (Tauri 2 mobile) and uses the same client backends.
 
-Requirements: Node.js, Rust with the Android targets (`rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`), a JDK 21, and the Android SDK with the NDK. Install the SDK parts with `sdkmanager`: `platform-tools`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;35.0.0`, `build-tools;36.0.0` and `ndk;27.3.13750724`. Set `ANDROID_HOME` (e.g. `%LOCALAPPDATA%\Android\Sdk`), `NDK_HOME` (`%ANDROID_HOME%
-dk.3.13750724`) and `JAVA_HOME`. The Android project is in `src-tauri/gen/android`; the version in `package.json` becomes the app's versionName.
+Requirements: Node.js, Rust with the Android targets (`rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`), a JDK 21, and the Android SDK with the NDK. Install the SDK parts with `sdkmanager`: `platform-tools`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;35.0.0`, `build-tools;36.0.0` and `ndk;27.3.13750724`. Set `ANDROID_HOME` (e.g. `%LOCALAPPDATA%\Android\Sdk`), `NDK_HOME` (`%ANDROID_HOME%\ndk\27.3.13750724`) and `JAVA_HOME`. The Android project is in `src-tauri/gen/android`; the version in `package.json` becomes the app's versionName.
 
 Debug build for an emulator: `npx tauri android build --debug --target x86_64 --apk`.
 
 Release build, signed:
 
 ```
-powershell -ExecutionPolicy Bypass -File scriptsuild-android.ps1
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1
 ```
 
-The script reads the signing values (`keystore`, `storePassword`, `keyAlias`, `keyPassword`) from `%USERPROFILE%\.tidytagelease.properties`, so the APK is signed with the same `.tidytag` key as TidyTag Companion (an update over an installed copy works). The values go to Gradle as environment variables and are never printed or stored in the repository. Without that file the script stops; no unsigned release is made. The result is `src-tauri/target/release/bundle/android/Torrentry_<version>_android.apk`. Upload it to the same GitHub release as the Windows installer.
+The script reads the signing values (`keystore`, `storePassword`, `keyAlias`, `keyPassword`) from `%USERPROFILE%\.tidytag\release.properties`, so the APK is signed with the same `.tidytag` key as TidyTag Companion (an update over an installed copy works). The values go to Gradle as environment variables and are never printed or stored in the repository. Without that file the script stops, and a release build without signing values fails; no unsigned release is made. The result is `src-tauri/target/release/bundle/android/Torrentry_<version>_android.apk`. Upload it to the same GitHub release as the Windows installer.
 
 What the phone version does: several servers, the torrent list with filters and search, torrent details, adding .torrent files and magnet links, start, stop and remove (with confirmation), and the 7 languages. What it does not do: recheck, the seed limit, column settings, the system tray and in-app updates (install a new APK instead). Seed limit settings of a server saved on the phone are kept unchanged.

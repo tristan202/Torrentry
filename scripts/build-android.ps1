@@ -10,7 +10,7 @@ Set-Location $root
 $props = "$env:USERPROFILE\.tidytag\release.properties"
 if (-not (Test-Path $props)) { throw "No $props - an unsigned release is not built. Create it (keystore, storePassword, keyAlias, keyPassword) first." }
 $p = @{}
-Get-Content $props | Where-Object { $_ -match '^\s*([^#=]+?)\s*=\s*(.*)$' } | ForEach-Object { $p[$Matches[1]] = $Matches[2] }
+Get-Content $props | Where-Object { $_ -match '^\s*([^#=]+?)\s*=\s*(.*)$' } | ForEach-Object { $p[$Matches[1]] = $Matches[2].TrimEnd() }
 foreach ($k in 'keystore', 'storePassword', 'keyAlias', 'keyPassword') {
   if (-not $p[$k]) { throw "$props has no value for '$k'" }
 }
@@ -26,12 +26,21 @@ if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Users\allan\tools\rea\jdk-21.0.1
 $version = (Get-Content "$root\package.json" -Raw | ConvertFrom-Json).version
 if (-not $version) { throw 'No version in package.json' }
 
+# no Gradle daemon left behind holding the signing environment variables
+$env:GRADLE_OPTS = (($env:GRADLE_OPTS, '-Dorg.gradle.daemon=false') -join ' ').Trim()
+
+# drop old release output so a stale APK can never be copied
+$apkDir = "$root\src-tauri\gen\android\app\build\outputs\apk"
+Get-ChildItem $apkDir -Directory -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item "$($_.FullName)\release" -Recurse -Force -ErrorAction SilentlyContinue }
+$start = Get-Date
+
 & npx tauri android build --apk --target aarch64
 if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
 
-$built = Get-ChildItem "$root\src-tauri\gen\android\app\build\outputs\apk" -Recurse -Filter '*release*.apk' |
-  Where-Object { $_.FullName -notmatch 'unsigned' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $built) { throw 'No signed release APK found in the Gradle output' }
+$built = Get-ChildItem $apkDir -Recurse -Filter '*.apk' |
+  Where-Object { $_.Directory.Name -eq 'release' -and $_.Name -notmatch 'unsigned' -and $_.LastWriteTime -ge $start } |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $built) { throw 'No freshly built signed release APK found in the Gradle output' }
 $out = "$root\src-tauri\target\release\bundle\android"
 New-Item -ItemType Directory -Force $out | Out-Null
 $apk = "$out\Torrentry_${version}_android.apk"

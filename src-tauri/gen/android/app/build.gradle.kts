@@ -36,6 +36,12 @@ android {
             keyPassword = sign("torrentryKeyPassword", "TORRENTRY_KEY_PASSWORD")
         }
     }
+    // No unsigned releases: a release build without a keystore fails (debug builds need no signing values).
+    gradle.taskGraph.whenReady {
+        if (ksPath == null && allTasks.any { Regex("^(assemble|bundle|package).*Release$").matches(it.name) }) {
+            throw GradleException("Release build needs signing values: set TORRENTRY_KEYSTORE, TORRENTRY_STORE_PASSWORD, TORRENTRY_KEY_ALIAS and TORRENTRY_KEY_PASSWORD (or -PtorrentryKeystore etc.); use scripts/build-android.ps1")
+        }
+    }
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
