@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Torrentry</title>
+  <link rel="stylesheet" href="mobile.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="top">
+      <select id="srv" aria-label="Servers"></select>
+      <button class="icon-btn" id="btn-refresh" data-i18n-title="MenuRefresh">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3.9L4 9" /><path d="M4 4v5h5" /><path d="M4 13a8 8 0 0 0 14.9 3.9L20 15" /><path d="M20 20v-5h-5" /></svg>
+      </button>
+      <button class="icon-btn" id="btn-settings" data-i18n-title="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg>
+      </button>
+    </header>
+    <nav id="tabs" aria-label="Filters"></nav>
+    <div class="search-wrap">
+      <input id="search" type="search" spellcheck="false" autocomplete="off" data-i18n-ph="SearchPh" />
+    </div>
+    <div id="banner" hidden></div>
+    <main id="list"></main>
+    <div id="msg" hidden></div>
+  </div>
+  <div id="sheet" hidden></div>
+  <div id="toasts"></div>
+
+  <script src="strings.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="mobile.js"></script>
+</body>
+</html>
