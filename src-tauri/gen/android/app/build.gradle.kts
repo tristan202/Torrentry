@@ -25,6 +25,17 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // Signing values come from -P properties or TORRENTRY_* environment variables (scripts/build-android.ps1); never stored here.
+    fun sign(prop: String, env: String): String? = (findProperty(prop) as String?) ?: System.getenv(env)
+    val ksPath = sign("torrentryKeystore", "TORRENTRY_KEYSTORE")
+    if (ksPath != null) {
+        signingConfigs.create("release") {
+            storeFile = file(ksPath)
+            storePassword = sign("torrentryStorePassword", "TORRENTRY_STORE_PASSWORD")
+            keyAlias = sign("torrentryKeyAlias", "TORRENTRY_KEY_ALIAS")
+            keyPassword = sign("torrentryKeyPassword", "TORRENTRY_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
@@ -39,6 +50,7 @@ android {
             }
         }
         getByName("release") {
+            if (ksPath != null) signingConfig = signingConfigs.getByName("release")
             optimization {
                enable = true
             }

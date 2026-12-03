@@ -34,6 +34,7 @@ The build also signs the update files that the in-app updater downloads, so it n
 - Opens magnet links from the browser and .torrent files from Explorer.
 - Minimize to tray and close to tray, each optional.
 - Updates itself: checks GitHub at startup and every 12 hours and asks before installing. The automatic check can be turned off in the settings menu (gear button), which also has **Check for updates now**.
+- Android: a phone version (`dk.torrentry.remote`) with the same servers, torrent list, details and add/start/stop/remove actions, in a touch layout. See [Android](#android).
 - 7 languages: Danish, English, German, French, Italian, Spanish and Swedish.
 
 On first start, servers, passwords and language are taken from 2.x (`%APPDATA%\Torrentry\servers.json`), or else from the PureBasic version's `servers.ini`. The old files are left untouched, so 2.x keeps working.
@@ -54,3 +55,22 @@ On first start, servers, passwords and language are taken from 2.x (`%APPDATA%\T
 - `renderer/app.js` – servers, migration and polling (the `api` the interface uses)
 - `renderer/backends/` – one file per client, all with the same methods (see `common.js`)
 - `renderer/renderer.js` – the user interface; `strings.js` holds all texts
+
+## Android
+
+The phone version is built from the same code (Tauri 2 mobile) and uses the same client backends.
+
+Requirements: Node.js, Rust with the Android targets (`rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`), a JDK 21, and the Android SDK with the NDK. Install the SDK parts with `sdkmanager`: `platform-tools`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;35.0.0`, `build-tools;36.0.0` and `ndk;27.3.13750724`. Set `ANDROID_HOME` (e.g. `%LOCALAPPDATA%\Android\Sdk`), `NDK_HOME` (`%ANDROID_HOME%
+dk.3.13750724`) and `JAVA_HOME`. The Android project is in `src-tauri/gen/android`; the version in `package.json` becomes the app's versionName.
+
+Debug build for an emulator: `npx tauri android build --debug --target x86_64 --apk`.
+
+Release build, signed:
+
+```
+powershell -ExecutionPolicy Bypass -File scriptsuild-android.ps1
+```
+
+The script reads the signing values (`keystore`, `storePassword`, `keyAlias`, `keyPassword`) from `%USERPROFILE%\.tidytagelease.properties`, so the APK is signed with the same `.tidytag` key as TidyTag Companion (an update over an installed copy works). The values go to Gradle as environment variables and are never printed or stored in the repository. Without that file the script stops; no unsigned release is made. The result is `src-tauri/target/release/bundle/android/Torrentry_<version>_android.apk`. Upload it to the same GitHub release as the Windows installer.
+
+What the phone version does: several servers, the torrent list with filters and search, torrent details, adding .torrent files and magnet links, start, stop and remove (with confirmation), and the 7 languages. What it does not do: recheck, the seed limit, column settings, the system tray and in-app updates (install a new APK instead). Seed limit settings of a server saved on the phone are kept unchanged.
