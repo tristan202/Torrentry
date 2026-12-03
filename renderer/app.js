@@ -169,19 +169,18 @@ window.api = {
     }
     return { torrents, details, detailsError };
   }),
-  // Fjerner færdige torrents, der har seedet længere end serverens grænse.
-  // Giver [{ server, count, warn }] for de servere, hvor noget blev fjernet
-  seedCleanup: wrap(async () => {
+  // Færdige torrents, der har seedet længere end serverens grænse. Pr. server med en grænse:
+  // { id, server, withData, torrents: [{ hash, name }] }, eller { id, server, error }
+  seedDue: wrap(async () => {
     const out = [];
     for (const s of await readServers()) {
       if (!(s.seedDays > 0)) continue;
       try {
-        const c = await client(s.id);
-        const old = (await c.list()).filter((x) => x.complete && x.seedSecs >= s.seedDays * 86400);
-        if (!old.length) continue;
-        const r = await c.remove(old.map((x) => x.hash), s.seedDelete !== 'torrent');
-        out.push({ server: s.name, count: old.length, warn: r?.warn || '' });
-      } catch { /* serveren svarer ikke; prøves igen næste gang */ }
+        const old = (await (await client(s.id)).list()).filter((x) => x.complete && x.seedSecs >= s.seedDays * 86400);
+        out.push({ id: s.id, server: s.name, withData: s.seedDelete !== 'torrent', torrents: old.map(({ hash, name }) => ({ hash, name })) });
+      } catch (e) {
+        out.push({ id: s.id, server: s.name, error: String(e?.message || e) });
+      }
     }
     return out;
   }),

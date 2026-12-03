@@ -30,7 +30,7 @@ The build also signs the update files that the in-app updater downloads, so it n
 - Start, stop, recheck, remove, or remove with data (with confirmation).
 - Test connection from the server editor or the error banner.
 - Passwords are stored in Windows Credential Manager.
-- Optional seed limit per server: after a set number of days of seeding, finished torrents are removed, with or without their data. Checked every 5 minutes while Torrentry runs.
+- Optional seed limit per server: after a set number of days of seeding, finished torrents are removed, with or without their data. Checked every 5 minutes while Torrentry runs. Before anything is removed, a message counts down 30 seconds; click it to cancel.
 - Opens magnet links from the browser and .torrent files from Explorer.
 - Minimize to tray and close to tray, each optional.
 - Updates itself: checks GitHub at startup and every 12 hours and asks before installing. The automatic check can be turned off in the settings menu (gear button), which also has **Check for updates now**.

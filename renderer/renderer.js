@@ -931,14 +931,52 @@ function wire() {
   });
 }
 
-// Seedgrænser (sat pr. server) håndhæves for alle servere hvert 5. minut, mens Torrentry kører
+// Seedgrænser (sat pr. server) håndhæves for alle servere hvert 5. minut, mens Torrentry kører.
+// Før noget fjernes, tæller en besked ned i 30 s; klikkes den, annulleres det.
+// shortcut: annullerede torrents huskes kun til Torrentry lukkes; gem dem i prefs, hvis det irriterer
+const seedSkip = new Set();
+const seedErr = new Map(); // seneste hentefejl pr. server, så den kun vises én gang
+let seedBusy = false;
 async function seedCleanup() {
-  const r = (await api.seedCleanup()).value || [];
-  for (const x of r) {
-    toast(tr('SeedRemoved', { x: x.count, y: x.server }));
-    if (x.warn) toast(x.warn, 'error');
-  }
-  if (r.length) poll();
+  if (seedBusy) return;
+  seedBusy = true;
+  try {
+    for (const s of (await api.seedDue()).value || []) {
+      if (s.error) {
+        if (seedErr.get(s.id) !== s.error) toast(tr('SeedFailed', { x: s.server, y: s.error }), 'error');
+        seedErr.set(s.id, s.error);
+        continue;
+      }
+      seedErr.delete(s.id);
+      const list = s.torrents.filter((t) => !seedSkip.has(t.hash));
+      if (!list.length || !(await seedCountdown(s, list))) continue;
+      const r = await api.remove(s.id, list.map((t) => t.hash), s.withData);
+      if (r.error) { toast(tr('SeedFailed', { x: s.server, y: r.error }), 'error'); continue; }
+      toast(tr('SeedRemoved', { x: list.length, y: s.server }), 'ok');
+      if (r.value?.warn) toast(r.value.warn, 'error');
+      if (s.id === state.current) poll();
+    }
+  } finally { seedBusy = false; }
+}
+// Giver true, når nedtællingen er færdig, eller false, hvis brugeren klikker for at annullere
+function seedCountdown(s, list) {
+  return new Promise((resolve) => {
+    const what = list.length === 1 ? list[0].name : tr('SeedMany', { x: list.length });
+    let left = 30;
+    const text = () => tr(s.withData ? 'SeedSoonData' : 'SeedSoon', { x: what, y: s.server, s: left });
+    const el = toast(text(), 'action', 0);
+    el.setAttribute('role', 'button');
+    const iv = setInterval(() => {
+      if (--left > 0) { el.textContent = text(); return; }
+      clearInterval(iv); el.remove(); resolve(true);
+    }, 1000);
+    el.onclick = () => {
+      clearInterval(iv); el.remove();
+      for (const t of list) seedSkip.add(t.hash);
+      toast(tr('SeedCancelled', { x: what }));
+      resolve(false);
+    };
+  });
 }
 
 // ---------- Start ----------
