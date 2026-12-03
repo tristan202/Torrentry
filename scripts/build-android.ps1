@@ -26,8 +26,8 @@ try {
   if (-not $env:NDK_HOME) { $env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.3.13750724" }
   if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Users\allan\tools\rea\jdk-21.0.12.1+1' }
 
-  $version = (Get-Content "$root\package.json" -Raw | ConvertFrom-Json).version
-  if (-not $version) { throw 'No version in package.json' }
+  $version = (Get-Content "$root\src-tauri\tauri.android.conf.json" -Raw | ConvertFrom-Json).version
+  if (-not $version) { throw 'No version in src-tauri\tauri.android.conf.json' }
 
   # no Gradle daemon left behind holding the signing environment variables
   $env:GRADLE_OPTS = (($env:GRADLE_OPTS, '-Dorg.gradle.daemon=false') -join ' ').Trim()
