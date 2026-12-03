@@ -35,7 +35,8 @@ class MainActivity : TauriActivity() {
       // Kun content:// læses: file:// ville lade andre apps få os til at uploade vores egne private filer
       when (uri.scheme) {
         "magnet" -> save("$stamp.magnet", uri.toString().toByteArray())
-        "content" -> save("$stamp-${torrentName(uri)}", readLimited(uri) ?: return)
+        // ... og aldrig fra vores egne providere
+        "content" -> if (uri.authority?.startsWith(packageName) != true) save("$stamp-${torrentName(uri)}", readLimited(uri) ?: return)
       }
     } catch (e: Exception) {
       Log.w("Torrentry", "Delt fil kunne ikke læses: ${e.javaClass.simpleName}")

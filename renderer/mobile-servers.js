@@ -14,6 +14,8 @@ let editorEl = null;
 export function openEditor(s) {
   if (editorEl?.isConnected) return;
   const types = state.info?.types || {};
+  // info() fejlede: uden servertyper kan skemaet ikke vises
+  if (!Object.keys(types).length) { toast(plain('LblError'), 'error'); return; }
   const el = sheetEl(`${head(plain(s ? 'SrvEdit' : 'SrvNew'))}<form class="form" id="ed-form" autocomplete="off" novalidate>
     ${field('type', esc(plain('SrvClient')), `<select id="ed-type">${Object.entries(types).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('')}</select>`)}
     ${field('name', esc(plain('SrvName')), '<input id="ed-name" />')}
@@ -57,8 +59,12 @@ export function openEditor(s) {
   });
   el.addEventListener('submit', async (e) => {
     e.preventDefault();
+    // et dobbelttryk må ikke gemme to servere
+    const save = q('save');
+    if (save.disabled) return;
+    save.disabled = true;
     const r = await api.saveServer(input());
-    if (r.error) return showErr(r.error);
+    if (r.error) { save.disabled = false; return showErr(r.error); }
     closeSheet();
     await reloadServers(!s || state.current === r.value.id ? r.value.id : undefined); // ny server vælges; en rettet aktiv server hentes forfra
     flushOpened();
