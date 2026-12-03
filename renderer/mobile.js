@@ -14,8 +14,11 @@ export const state = { info: null, servers: [], current: null, torrents: [], fil
 
 // ---------- Ark (kun ét ad gangen; tilbage-knappen lukker det) ----------
 let cur = null; // { resolve }
+let wantPush = false; // åbnet mens en back var undervejs: historikken skubbes, når popstate er kommet
+let backs = 0; // history.back() fra closeSheet, hvis popstate endnu ikke er kommet
 export function openSheet(el) {
   if (cur) cur.resolve(); // et nyt ark erstatter det gamle uden ny historik
+  else if (backs) wantPush = true;
   else history.pushState({ sheet: 1 }, '');
   el.classList.add('panel');
   $('#sheet').replaceChildren(el);
@@ -30,9 +33,13 @@ export function closeSheet(value) {
   $('#sheet').replaceChildren();
   state.det = null;
   c.resolve(value);
-  if (history.state?.sheet) history.back(); // popstate herfra finder cur = null
+  if (wantPush) wantPush = false;
+  else if (history.state?.sheet) { backs++; history.back(); } // popstate er asynkron: tæl den, så den ikke lukker et nyt ark
 }
-addEventListener('popstate', () => closeSheet());
+addEventListener('popstate', () => {
+  if (!backs) return closeSheet();
+  if (--backs === 0 && wantPush) { wantPush = false; history.pushState({ sheet: 1 }, ''); }
+});
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 
 export function toast(text, kind = '') {
