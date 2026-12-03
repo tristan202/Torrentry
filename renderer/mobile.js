@@ -1,4 +1,4 @@
-// Telefonskærmen: serverliste, filtre, søgning, kort og detaljeark.
+// Telefonskærmen: serverliste, filtre, søgning, kort, detaljeark, tilføj, start/stop/slet og åbn udefra.
 // Bruger window.api fra app.js, ligesom pc-udgaven. Opgave 4 og 5 bygger videre på
 // openSheet/closeSheet, toast, state og poll herunder.
 /* global I18N */
@@ -129,10 +129,11 @@ function renderSheet() {
 function openDetails(hash) {
   state.det = { hash, tab: 'general', kind: null, data: null, error: null };
   const el = document.createElement('div');
-  el.innerHTML = `<div class="sheet-head"><div class="sheet-title"></div><button class="icon-btn" data-close data-i18n-title="BtnClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+  el.innerHTML = `<div class="sheet-head"><div class="sheet-title"></div><button class="icon-btn" data-actions data-i18n-title="MobActions"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="12" cy="19" r="1.2" /></svg></button><button class="icon-btn" data-close data-i18n-title="BtnClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
     <div class="sheet-tabs">${TABS.map(([k, key]) => `<button data-tab="${k}">${esc(plain(key))}</button>`).join('')}</div><div class="sheet-body"></div>`;
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) return closeSheet();
+    if (e.target.closest('[data-actions]')) return openActions(state.det.hash);
     const b = e.target.closest('[data-tab]');
     if (b && state.det) { state.det.tab = b.dataset.tab; renderSheet(); poll(); }
   });
@@ -143,6 +144,94 @@ function openDetails(hash) {
 function applyI18nIn(el) {
   for (const b of el.querySelectorAll('[data-i18n-title]')) { b.title = plain(b.dataset.i18nTitle); b.setAttribute('aria-label', b.title); }
 }
+
+// ---------- Tilføj, handlinger, bekræftelse ----------
+const sheetEl = (html) => {
+  const el = document.createElement('div');
+  el.innerHTML = html;
+  applyI18nIn(el);
+  return el;
+};
+const head = (title) => `<div class="sheet-head"><div class="sheet-title">${esc(title)}</div><button class="icon-btn" data-close data-i18n-title="BtnClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>`;
+const closeClick = (el, fn) => el.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); else fn(e); });
+const errToast = (r) => r.error && (toast(`${plain('LblError')}: ${r.error}`, 'error'), true);
+
+function reportAdd(r) {
+  if (r.error) return toast(r.error, 'error');
+  const { added, errors } = r.value;
+  if (added) toast(tr('MsgAdded', { n: added }), 'ok');
+  if (errors.length) toast(errors.join('\n'), 'error');
+  poll();
+}
+async function addItems(urls, files) {
+  const id = state.current;
+  if (/\S/.test(urls)) reportAdd(await api.addUrls(id, urls, { start: true }));
+  if (files.length) reportAdd(await api.addFiles(id, files, { start: true }));
+}
+function openAdd() {
+  if (!state.current) return toast(plain('MsgSelectServer'));
+  const el = sheetEl(`${head(plain('MagTitle'))}<div class="form"><label>${esc(plain('MagLinks'))}<textarea id="add-text" spellcheck="false" placeholder="magnet:?xt=urn:btih:…"></textarea></label>
+    <button class="btn btn-primary" id="add-go">${esc(plain('BtnAdd'))}</button><button class="btn" id="add-file">${esc(plain('MobPickFiles'))}</button>
+    <input type="file" id="add-input" accept=".torrent" multiple hidden /></div>`);
+  closeClick(el, (e) => {
+    if (e.target.closest('#add-go')) { const t = el.querySelector('#add-text').value; closeSheet(); addItems(t, []); }
+    else if (e.target.closest('#add-file')) el.querySelector('#add-input').click();
+  });
+  el.querySelector('#add-input').addEventListener('change', (e) => { const f = [...e.target.files]; closeSheet(); if (f.length) addItems('', f); });
+  openSheet(el);
+}
+
+// Giver true, hvis brugeren bekræfter; tilbage-knappen og Annuller giver false
+async function confirmSheet(title, body, label) {
+  const el = sheetEl(`${head(title)}<div class="form">${body}<div class="row"><button class="btn" data-cancel>${esc(plain('BtnCancel'))}</button><button class="btn btn-danger" data-confirm>${esc(plain(label))}</button></div></div>`);
+  closeClick(el, (e) => {
+    if (e.target.closest('[data-confirm]')) closeSheet(true);
+    else if (e.target.closest('[data-cancel]')) closeSheet();
+  });
+  return !!(await openSheet(el));
+}
+async function removeTorrent(t, withData) {
+  const list = `<ul><li>${esc(t.name)}</li></ul>`;
+  const body = withData
+    ? `<p>${esc(tr('DelConfirm', { x: 1 }))}</p>${list}<p class="warn">${esc(tr('DelPermanent'))}</p>`
+    : `<p>${esc(tr('MobRemoveConfirm', { x: 1 }))}</p>${list}`;
+  if (!(await confirmSheet(plain(withData ? 'MenuDelData' : 'MenuDelTorrent'), body, withData ? 'BtnDelete' : 'MenuRemove'))) return;
+  const r = await api.remove(state.current, [t.hash], withData);
+  if (!errToast(r) && r.value?.warn) toast(r.value.warn, 'error');
+  poll();
+}
+function openActions(hash) {
+  const t = state.torrents.find((x) => x.hash === hash);
+  if (!t) return;
+  closeSheet(); // lukker evt. detaljearket (og nulstiller state.det), før handlingsarket åbnes
+  const item = (a, key, cls = '') => `<button class="btn ${cls}" data-act="${a}">${esc(plain(key))}</button>`;
+  const el = sheetEl(`${head(t.name)}<div class="menu">${item('start', 'MenuStart')}${item('stop', 'MenuStop')}${item('remove', 'MenuDelTorrent', 'danger')}${item('delete', 'MenuDelData', 'danger')}</div>`);
+  closeClick(el, async (e) => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if (!a) return;
+    closeSheet();
+    if (a === 'remove' || a === 'delete') return removeTorrent(t, a === 'delete');
+    errToast(await api.action(state.current, a, [hash]));
+    poll();
+  });
+  openSheet(el);
+}
+
+// ---------- Åbnet fra andre apps ----------
+let pending = { urls: '', files: [] }; // uden server gemmes det, til Task 5 kalder flushOpened efter gemt server
+export function flushOpened() {
+  if (!state.current || (!pending.urls && !pending.files.length)) return;
+  const { urls, files } = pending;
+  pending = { urls: '', files: [] };
+  return addItems(urls, files);
+}
+export function addOpened({ urls = '', files = [] }) {
+  pending.urls += (pending.urls && urls ? '\n' : '') + urls;
+  pending.files.push(...files);
+  if (!state.current) return toast(plain('MsgNoServer'));
+  return flushOpened();
+}
+window.torrentryMobile = { addOpened };
 
 // ---------- Hentning ----------
 let timer = 0, busy = false, again = false, gen = 0;
@@ -201,11 +290,25 @@ $('#tabs').addEventListener('click', (e) => {
   if (b) { state.filter = b.dataset.f; renderAll(); }
 });
 $('#search').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
+// Langt tryk (500 ms) på et kort åbner handlingsarket; det efterfølgende klik må ikke åbne detaljerne
+let press = null, longPressed = false;
+const endPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
+$('#list').addEventListener('pointerdown', (e) => {
+  const c = e.target.closest('.card');
+  if (!c) return;
+  longPressed = false;
+  press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { press = null; longPressed = true; openActions(c.dataset.hash); }, 500) };
+});
+$('#list').addEventListener('pointermove', (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) endPress(); });
+$('#list').addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('pointerup', () => { endPress(); setTimeout(() => { longPressed = false; }, 300); });
+document.addEventListener('pointercancel', endPress);
 $('#list').addEventListener('click', (e) => {
   const c = e.target.closest('.card');
-  if (c) openDetails(c.dataset.hash);
+  if (c && !longPressed) openDetails(c.dataset.hash);
 });
+$('#fab').addEventListener('click', openAdd);
 $('#srv').addEventListener('change', (e) => { api.setSelected(e.target.value); selectServer(e.target.value); });
 $('#btn-refresh').addEventListener('click', poll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else poll(); });
-init();
+init().then(() => api.onOpened(addOpened));
