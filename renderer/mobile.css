@@ -101,6 +101,15 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .menu .btn { text-align: left; }
 .menu .btn.danger { color: #ff8a84; }
 
+/* ---------- Server-editor og indstillinger ---------- */
+.form input:not([type=checkbox]), .form select { height: 44px; padding: 0 12px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.form input:focus, .form select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.form label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.form pre { margin: 0; padding: 8px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.4 var(--mono); user-select: text; }
+.form .sec { color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; margin-top: 6px; }
+.btn.left { text-align: left; }
+.langs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
 /* ---------- Beskeder ---------- */
 #toasts { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 80; pointer-events: none; }
 .toast { background: var(--raised); border: 1px solid var(--border); padding: 10px 14px; border-radius: 8px; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); max-width: 100%; white-space: pre-line; overflow-wrap: anywhere; }

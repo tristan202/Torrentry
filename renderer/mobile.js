@@ -2,6 +2,7 @@
 // Bruger window.api fra app.js, ligesom pc-udgaven. Opgave 4 og 5 bygger videre på
 // openSheet/closeSheet, toast, state og poll herunder.
 /* global I18N */
+import { openEditor, openSettings } from './mobile-servers.js';
 import { FILTERS, STATUS, esc, nf, fmtSize, fmtSpeed, fmtEta, fmtCount, pct } from './format.js';
 
 const POLL_MS = 3000;
@@ -146,14 +147,14 @@ function applyI18nIn(el) {
 }
 
 // ---------- Tilføj, handlinger, bekræftelse ----------
-const sheetEl = (html) => {
+export const sheetEl = (html) => {
   const el = document.createElement('div');
   el.innerHTML = html;
   applyI18nIn(el);
   return el;
 };
-const head = (title) => `<div class="sheet-head"><div class="sheet-title">${esc(title)}</div><button class="icon-btn" data-close data-i18n-title="BtnClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>`;
-const closeClick = (el, fn) => el.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); else fn(e); });
+export const head = (title) => `<div class="sheet-head"><div class="sheet-title">${esc(title)}</div><button class="icon-btn" data-close data-i18n-title="BtnClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>`;
+export const closeClick = (el, fn) => el.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); else fn(e); });
 const errToast = (r) => r.error && (toast(`${plain('LblError')}: ${r.error}`, 'error'), true);
 
 function reportAdd(r) {
@@ -182,7 +183,7 @@ function openAdd() {
 }
 
 // Giver true, hvis brugeren bekræfter; tilbage-knappen og Annuller giver false
-async function confirmSheet(title, body, label) {
+export async function confirmSheet(title, body, label) {
   const el = sheetEl(`${head(title)}<div class="form">${body}<div class="row"><button class="btn" data-cancel>${esc(plain('BtnCancel'))}</button><button class="btn btn-danger" data-confirm>${esc(plain(label))}</button></div></div>`);
   closeClick(el, (e) => {
     if (e.target.closest('[data-confirm]')) closeSheet(true);
@@ -228,7 +229,7 @@ export function flushOpened() {
 export function addOpened({ urls = '', files = [] }) {
   pending.urls += (pending.urls && urls ? '\n' : '') + urls;
   pending.files.push(...files);
-  if (!state.current) return toast(plain('MsgNoServer'));
+  if (!state.current) { toast(plain('MsgNoServer')); return openEditor(null); }
   return flushOpened();
 }
 window.torrentryMobile = { addOpened };
@@ -259,6 +260,18 @@ export async function poll() {
 }
 function renderAll() { renderTabs(); renderList(); renderSheet(); }
 
+// Efter gem/slet i editoren: hent serverne forfra; pick vælges, ellers beholdes den aktive (eller den første)
+export async function reloadServers(pick) {
+  const r = await api.listServers();
+  if (r.error) return toast(`${plain('LblError')}: ${r.error}`, 'error');
+  state.servers = r.value;
+  const has = (id) => state.servers.some((s) => s.id === id);
+  const id = has(pick) ? pick : has(state.current) ? state.current : state.servers[0]?.id ?? null;
+  if (id && id !== state.current) api.setSelected(id);
+  if (pick || id !== state.current) selectServer(id); else renderServers();
+}
+export function relang() { applyI18n(); renderAll(); }
+
 function selectServer(id) {
   state.current = id;
   gen++;
@@ -278,11 +291,14 @@ async function init() {
   applyI18n();
   const sv = await api.listServers();
   state.servers = sv.value || [];
+  const err = info.error || sv.error;
+  if (err) toast(`${plain('LblError')}: ${err}`, 'error');
   const sel = state.info?.selected;
   state.current = (state.servers.find((s) => s.id === sel) || state.servers[0])?.id ?? null;
   renderServers();
   renderAll();
   poll();
+  if (!err && !state.servers.length) openEditor(null);
 }
 
 $('#tabs').addEventListener('click', (e) => {
@@ -311,4 +327,6 @@ $('#fab').addEventListener('click', openAdd);
 $('#srv').addEventListener('change', (e) => { api.setSelected(e.target.value); selectServer(e.target.value); });
 $('#btn-refresh').addEventListener('click', poll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else poll(); });
-init().then(() => api.onOpened(addOpened));
+$('#btn-settings').addEventListener('click', openSettings);
+// onOpened gilder uanset om init fejlede, så åbnede links ikke forsvinder
+init().catch((e) => toast(`${plain('LblError')}: ${e.message || e}`, 'error')).finally(() => api.onOpened(addOpened));
