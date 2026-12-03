@@ -1,0 +1,76 @@
+package dk.torrentry.remote
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.util.Log
+import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+// Delte magnet-links og .torrent-filer lægges i <cacheDir>/opened, som Rusts take_opened tømmer
+class MainActivity : TauriActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    enableEdgeToEdge()
+    super.onCreate(savedInstanceState)
+    // Ikke igen, når aktiviteten genskabes eller startes fra "seneste apps"
+    if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handle(intent)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    handle(intent)
+  }
+
+  private fun handle(intent: Intent) {
+    val uri = when (intent.action) {
+      Intent.ACTION_VIEW -> intent.data
+      Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+      else -> null
+    } ?: return
+    try {
+      val stamp = System.currentTimeMillis()
+      if (uri.scheme == "magnet") save("$stamp.magnet", uri.toString().toByteArray())
+      else save("$stamp-${torrentName(uri)}", readLimited(uri) ?: return)
+    } catch (e: Exception) {
+      Log.w("Torrentry", "Delt fil kunne ikke læses: ${e.javaClass.simpleName}")
+    }
+  }
+
+  private fun torrentName(uri: Uri): String {
+    val n = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+      if (it.moveToFirst()) it.getString(0) else null
+    } ?: uri.lastPathSegment ?: "file"
+    val safe = n.substringAfterLast('/')
+    // drain_opened læser kun filer, der ender på .torrent
+    return if (safe.endsWith(".torrent")) safe else "$safe.torrent"
+  }
+
+  // Samme grænse som addFiles: tomme filer og filer over 30 MB afvises
+  private fun readLimited(uri: Uri): ByteArray? {
+    val out = ByteArrayOutputStream()
+    contentResolver.openInputStream(uri)?.use { s ->
+      val buf = ByteArray(65536)
+      while (out.size() <= LIMIT) {
+        val r = s.read(buf)
+        if (r < 0) break
+        out.write(buf, 0, r)
+      }
+    } ?: return null
+    return if (out.size() == 0 || out.size() > LIMIT) null else out.toByteArray()
+  }
+
+  // Skrives under et midlertidigt navn og omdøbes, så Rust aldrig læser en halv fil
+  private fun save(name: String, data: ByteArray) {
+    val dir = File(cacheDir, "opened").apply { mkdirs() }
+    val tmp = File(dir, "$name.part")
+    tmp.writeBytes(data)
+    tmp.renameTo(File(dir, name))
+  }
+
+  companion object {
+    private const val LIMIT = 30_000_000
+  }
+}
