@@ -43,10 +43,12 @@ addEventListener('popstate', () => {
 });
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 
-export function toast(text, kind = '') {
+// ms = 0: beskeden bliver, til den fjernes (el.remove())
+export function toast(text, kind = '', ms = 4000) {
   const el = Object.assign(document.createElement('div'), { className: 'toast ' + kind, textContent: text });
   $('#toasts').append(el);
-  setTimeout(() => el.remove(), 4000);
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
 }
 
 // ---------- Visning ----------
@@ -283,6 +285,36 @@ function selectServer(id) {
   poll();
 }
 
+// ---------- Opdatering ----------
+// Ser efter en ny Android-version ved start og i forgrunden, højst én gang i timen.
+// manual = "Søg efter opdateringer nu": også når det automatiske tjek er slået fra.
+let updAt = 0, updBusy = false;
+const updAsked = new Set(); // "Senere" gælder, til appen startes igen
+export async function checkUpdate(manual = false) {
+  if (updBusy) return;
+  // et automatisk tilbud må ikke erstatte et ark, brugeren er i gang med
+  if (!manual && (!state.info?.autoUpdate || cur || Date.now() - updAt < 3600e3)) return;
+  updBusy = true;
+  try {
+    updAt = Date.now();
+    const r = await api.androidUpdate();
+    if (r.error || !r.value) {
+      if (manual) toast(r.error ? tr('UpdFailed', { x: r.error }) : plain('UpdNone'), r.error ? 'error' : '');
+      return;
+    }
+    const u = r.value;
+    if (!manual && (updAsked.has(u.version) || cur)) return;
+    updAsked.add(u.version);
+    const el = sheetEl(`${head(tr('UpdTitle', { x: u.version }))}<div class="form"><p>${esc(plain('UpdTextAndroid'))}</p><div class="row"><button class="btn" data-close>${esc(plain('UpdLater'))}</button><button class="btn btn-primary" data-go>${esc(plain('UpdGo'))}</button></div></div>`);
+    closeClick(el, (e) => { if (e.target.closest('[data-go]')) closeSheet(true); });
+    if (!(await openSheet(el))) return;
+    const t = toast(tr('UpdLoading', { x: 0 }), '', 0);
+    const i = await api.installAndroidUpdate(u.url, (done, total) => { t.textContent = tr('UpdLoading', { x: total ? Math.round((done / total) * 100) : '…' }); });
+    t.remove();
+    if (i.error) toast(tr('UpdFailed', { x: i.error }), 'error');
+  } finally { updBusy = false; }
+}
+
 // ---------- Start ----------
 async function init() {
   const info = await api.info();
@@ -299,6 +331,7 @@ async function init() {
   renderAll();
   poll();
   if (!err && !state.servers.length) openEditor(null);
+  setTimeout(() => checkUpdate(), 3000);
 }
 
 $('#tabs').addEventListener('click', (e) => {
@@ -326,7 +359,7 @@ $('#list').addEventListener('click', (e) => {
 $('#fab').addEventListener('click', openAdd);
 $('#srv').addEventListener('change', (e) => { api.setSelected(e.target.value); selectServer(e.target.value); });
 $('#btn-refresh').addEventListener('click', poll);
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else poll(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else { poll(); checkUpdate(); } });
 $('#btn-settings').addEventListener('click', openSettings);
 // onOpened gilder uanset om init fejlede, så åbnede links ikke forsvinder
 init().catch((e) => toast(`${plain('LblError')}: ${e.message || e}`, 'error')).finally(() => api.onOpened(addOpened));

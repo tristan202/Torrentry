@@ -4,7 +4,8 @@
 // Windows' legitimationsadministrator.
 /* global I18N */
 import * as backends from './backends/index.js';
-import { unb64 } from './backends/common.js';
+import { unb64, request } from './backends/common.js';
+import { pickAndroid } from './update.js';
 
 const { invoke } = window.__TAURI__.core;
 const t = (k, v) => I18N.t(k, v);
@@ -132,6 +133,18 @@ window.api = {
   // Ny version (Tauri-updateren læser latest.json på den nyeste GitHub-udgivelse)?
   // Giver et Update-objekt med downloadAndInstall(), eller null – også hvis tjekket fejler
   checkUpdate: () => window.__TAURI__.updater.check().catch(() => null),
+  // Android: { version, url, size } for en nyere udgivelse på GitHub, eller null
+  androidUpdate: wrap(async () => {
+    const r = await request('https://api.github.com/repos/tristan202/Torrentry/releases?per_page=30', { headers: { Accept: 'application/vnd.github+json' } });
+    if (r.status !== 200) throw new Error(`GitHub: HTTP ${r.status}`);
+    return pickAndroid(JSON.parse(r.text), await window.__TAURI__.app.getVersion());
+  }),
+  // Henter APK'en (onProgress(done, total) undervejs) og åbner Androids installationsdialog
+  installAndroidUpdate: wrap(async (url, onProgress) => {
+    const off = await window.__TAURI__.event.listen('update-progress', (e) => onProgress(e.payload.done, e.payload.total));
+    try { await invoke('download_update', { url }); } finally { off(); }
+    if (!window.TorrentryUpdate?.install()) throw new Error('installer unavailable');
+  }),
   setTray: wrap(async ({ minimize, close, show, quit }) => {
     await writePrefs({ minToTray: minimize, closeToTray: close });
     await invoke('set_tray', { minimize, close, showLabel: show, quitLabel: quit });

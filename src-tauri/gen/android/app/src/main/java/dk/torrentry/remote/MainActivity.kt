@@ -5,7 +5,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Log
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -17,6 +20,27 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
     // Ikke igen, når aktiviteten genskabes eller startes fra "seneste apps"
     if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handle(intent)
+  }
+
+  // Brugerfladen kalder window.TorrentryUpdate.install(), når Rusts download_update har hentet APK'en
+  override fun onWebViewCreate(webView: WebView) {
+    webView.addJavascriptInterface(Updater(), "TorrentryUpdate")
+  }
+
+  // Kan kun én ting: åbne Androids installer på <cacheDir>/update/update.apk.
+  // Android installerer den kun, hvis den er signeret med samme nøgle som appen.
+  inner class Updater {
+    @JavascriptInterface
+    fun install(): Boolean {
+      val apk = File(cacheDir, "update/update.apk")
+      if (!apk.isFile) return false
+      val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.update", apk)
+      val i = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      runOnUiThread { startActivity(i) }
+      return true
+    }
   }
 
   override fun onNewIntent(intent: Intent) {

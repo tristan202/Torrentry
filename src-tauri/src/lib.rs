@@ -298,6 +298,54 @@ fn drain_opened(dir: &Path) -> Opened {
     o
 }
 
+// Opdatering af Android-udgaven: APK'en hentes til <cache>/update/update.apk, som
+// MainActivity giver videre til Androids installer. Kun udgivelser fra Torrentrys GitHub.
+#[cfg(mobile)]
+const UPDATE_PREFIX: &str = "https://github.com/tristan202/Torrentry/releases/download/android-v";
+
+#[cfg(mobile)]
+#[derive(Clone, serde::Serialize)]
+struct Progress {
+    done: u64,
+    total: u64,
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+async fn download_update(app: AppHandle, url: String) -> Result<(), String> {
+    use std::io::Write;
+    use tauri::Emitter;
+    if !url.starts_with(UPDATE_PREFIX) || url.contains("..") {
+        return Err(format!("ugyldig adresse: {url}"));
+    }
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("update");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let part = dir.join("update.apk.part");
+    // GitHub sender videre til sin fil-server; derfor en klient, der følger omdirigeringer
+    let mut res = reqwest::Client::builder()
+        .timeout(Duration::from_secs(600))
+        .build()
+        .map_err(|e| e.to_string())?
+        .get(&url)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| err_text(&e))?;
+    let total = res.content_length().unwrap_or(0);
+    let mut f = fs::File::create(&part).map_err(|e| e.to_string())?;
+    let mut done = 0u64;
+    while let Some(c) = res.chunk().await.map_err(|e| err_text(&e))? {
+        f.write_all(&c).map_err(|e| e.to_string())?;
+        done += c.len() as u64;
+        let _ = app.emit("update-progress", Progress { done, total });
+    }
+    drop(f);
+    if total > 0 && done != total {
+        return Err("hentningen blev afbrudt".into());
+    }
+    fs::rename(&part, dir.join("update.apk")).map_err(|e| e.to_string())
+}
+
 #[cfg(desktop)]
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -334,7 +382,7 @@ fn set_tray(app: AppHandle, minimize: bool, close: bool, show_label: String, qui
 pub fn run() {
     let b = tauri::Builder::default().manage(Pending(Mutex::new(Opened::default())));
     #[cfg(mobile)]
-    let b = b.invoke_handler(tauri::generate_handler![http, read_data, write_data, secret_get, secret_set, take_opened]);
+    let b = b.invoke_handler(tauri::generate_handler![http, read_data, write_data, secret_get, secret_set, take_opened, download_update]);
     #[cfg(desktop)]
     let b = b
         // Kun én instans – en ny start henter det kørende vindue frem og
