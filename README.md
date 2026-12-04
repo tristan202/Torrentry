@@ -1,6 +1,6 @@
 # Torrentry
 
-A remote control for rTorrent, qBittorrent, Transmission and Deluge. Built with [Tauri](https://tauri.app) and shares its look with [Skal](../Skal). Version 3 replaces the Electron-based 2.x, which replaced the original PureBasic version.
+A remote control for rTorrent, qBittorrent, Transmission and Deluge. Built with [Tauri](https://tauri.app). Version 3 replaces the Electron-based 2.x, which replaced the original PureBasic version.
 
 ## Getting started
 
