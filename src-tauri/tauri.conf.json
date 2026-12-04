@@ -32,7 +32,7 @@
     },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBFQzFCNjU0MUFENDlCREIKUldUYm05UWFWTGJCRHN4MG52bFJOQjBTRkF0UWNOdURaVVp5TlBmRk9heXdYTVRod3ZOTjlrWXMK",
-      "endpoints": ["https://github.com/tristan202/torrentry-electron/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/tristan202/Torrentry/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
   },
