@@ -10,6 +10,7 @@ import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -25,6 +26,18 @@ class MainActivity : TauriActivity() {
   // Brugerfladen kalder window.TorrentryUpdate.install(), når Rusts download_update har hentet APK'en
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(Updater(), "TorrentryUpdate")
+    webView.addJavascriptInterface(Ui(), "TorrentryUi")
+  }
+
+  // theme.js: mørke ikoner i status- og navigationslinjen, når temaet er lyst
+  inner class Ui {
+    @JavascriptInterface
+    fun setLightBars(light: Boolean) = runOnUiThread {
+      WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = light
+        isAppearanceLightNavigationBars = light
+      }
+    }
   }
 
   // Kan kun én ting: åbne Androids installer på <cacheDir>/update/update.apk.

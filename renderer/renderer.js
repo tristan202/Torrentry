@@ -1,4 +1,4 @@
-/* global I18N, api */
+/* global I18N, api, Theme */
 'use strict';
 import { esc, STATUS, FILTERS, fmtSize, fmtSpeed, fmtEta, fmtCount, pct, nf } from './format.js';
 
@@ -471,6 +471,8 @@ function settingsMenu(el) {
       },
     },
     { label: plain('CheckNow'), run: () => checkUpdate(true) },
+    '-',
+    { label: plain('LightTheme'), check: Theme.get() === 'light', run: () => Theme.set(Theme.get() === 'light' ? 'dark' : 'light') },
     '-',
     { label: plain('lang.label'), disabled: true },
     ...Object.entries(I18N.LANGS).map(([k, name]) => ({ label: name, check: I18N.lang === k, run: () => setLanguage(k) })),

@@ -1,5 +1,5 @@
 // Telefonskærmen: tandhjulsmenu (servere, sprog, om) og server-editor. Spejler pc-udgavens editor.
-/* global I18N */
+/* global I18N, Theme */
 import { esc } from './format.js';
 import { state, openSheet, closeSheet, toast, sheetEl, head, closeClick, confirmSheet, reloadServers, relang, flushOpened, checkUpdate } from './mobile.js';
 
@@ -82,8 +82,10 @@ export function openSettings() {
     <div class="sec">${esc(plain('MenuLanguage'))}</div>
     <div class="langs">${Object.entries(I18N.LANGS).map(([k, n]) => `<button class="btn ${k === I18N.lang ? 'btn-primary' : ''}" data-lang="${k}">${esc(n)}</button>`).join('')}</div>
     <div class="sec">${esc(tr('AboutTitle', { x: 'Torrentry' }))}</div><p>${esc(state.info?.version || '')}</p>
+    <label class="check"><input type="checkbox" data-theme ${Theme.get() === 'light' ? 'checked' : ''} /> <span>${esc(plain('LightTheme'))}</span></label>
     <label class="check"><input type="checkbox" data-auto ${state.info?.autoUpdate ? 'checked' : ''} /> <span>${esc(plain('AutoUpdate'))}</span></label>
     <button class="btn" data-check>${esc(plain('CheckNow'))}</button></div>`);
+  el.querySelector('[data-theme]').addEventListener('change', (e) => Theme.set(e.target.checked ? 'light' : 'dark'));
   el.querySelector('[data-auto]').addEventListener('change', (e) => {
     state.info.autoUpdate = e.target.checked;
     api.setAutoUpdate(e.target.checked);
