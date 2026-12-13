@@ -399,6 +399,13 @@ pub fn run() {
             collect(app.handle(), &std::env::args().collect::<Vec<_>>());
             if let Some(w) = app.get_webview_window("main") {
                 w.set_title(&format!("Torrentry {}", app.package_info().version))?;
+                // Vinduet starter skjult og vises af theme.js; vises det ikke, gør vi det selv
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(3));
+                    if !w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false) {
+                        let _ = w.show();
+                    }
+                });
             }
             let show = MenuItem::with_id(app, "show", "Torrentry", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;

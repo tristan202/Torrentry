@@ -76,6 +76,7 @@ export function openEditor(s) {
   q('name').focus();
 }
 
+const THEMES = { dark: 'ThemeDark', light: 'ThemeLight', system: 'ThemeSystem' };
 export function openSettings() {
   const el = sheetEl(`${head(plain('Settings'))}<div class="form">
     <div class="sec">${esc(plain('SrvTitle'))}</div>
@@ -83,11 +84,11 @@ export function openSettings() {
     <button class="btn btn-primary" data-new>${esc(plain('SrvNew'))}</button>
     <div class="sec">${esc(plain('MenuLanguage'))}</div>
     <div class="langs">${Object.entries(I18N.LANGS).map(([k, n]) => `<button class="btn ${k === I18N.lang ? 'btn-primary' : ''}" data-lang="${k}">${esc(n)}</button>`).join('')}</div>
+    <div class="sec">${esc(plain('Theme'))}</div>
+    <div class="langs">${['dark', 'light', 'system'].map((k) => `<button class="btn ${k === Theme.get() ? 'btn-primary' : ''}" data-theme="${k}">${esc(plain(THEMES[k]))}</button>`).join('')}</div>
     <div class="sec">${esc(tr('AboutTitle', { x: 'Torrentry' }))}</div><p>${esc(state.info?.version || '')}</p>
-    <label class="check"><input type="checkbox" data-theme ${Theme.get() === 'light' ? 'checked' : ''} /> <span>${esc(plain('LightTheme'))}</span></label>
     <label class="check"><input type="checkbox" data-auto ${state.info?.autoUpdate ? 'checked' : ''} /> <span>${esc(plain('AutoUpdate'))}</span></label>
     <button class="btn" data-check>${esc(plain('CheckNow'))}</button></div>`);
-  el.querySelector('[data-theme]').addEventListener('change', (e) => Theme.set(e.target.checked ? 'light' : 'dark'));
   el.querySelector('[data-auto]').addEventListener('change', (e) => {
     state.info.autoUpdate = e.target.checked;
     api.setAutoUpdate(e.target.checked);
@@ -96,6 +97,7 @@ export function openSettings() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.check !== undefined) { closeSheet(); checkUpdate(true); }
+    else if (b.dataset.theme) { Theme.set(b.dataset.theme); openSettings(); }
     else if (b.dataset.new !== undefined) openEditor(null);
     else if (b.dataset.edit) openEditor(state.servers.find((s) => s.id === b.dataset.edit));
     else if (b.dataset.lang) {

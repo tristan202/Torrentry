@@ -455,6 +455,7 @@ function aboutDialog() {
 
 // Sender valgene og de oversatte menutekster til systembakken
 const syncTray = () => api.setTray({ ...state.info.tray, show: plain('TrayShow'), quit: plain('MenuQuit') });
+const THEMES = { dark: 'ThemeDark', light: 'ThemeLight', system: 'ThemeSystem' };
 function settingsMenu(el) {
   const r = el.getBoundingClientRect();
   const toggle = (k) => { state.info.tray[k] = !state.info.tray[k]; syncTray(); };
@@ -472,7 +473,8 @@ function settingsMenu(el) {
     },
     { label: plain('CheckNow'), run: () => checkUpdate(true) },
     '-',
-    { label: plain('LightTheme'), check: Theme.get() === 'light', run: () => Theme.set(Theme.get() === 'light' ? 'dark' : 'light') },
+    { label: plain('Theme'), disabled: true },
+    ...['dark', 'light', 'system'].map((k) => ({ label: plain(THEMES[k]), check: Theme.get() === k, run: () => Theme.set(k) })),
     '-',
     { label: plain('lang.label'), disabled: true },
     ...Object.entries(I18N.LANGS).map(([k, name]) => ({ label: name, check: I18N.lang === k, run: () => setLanguage(k) })),

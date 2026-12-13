@@ -1,21 +1,35 @@
-// Mørkt (standard) eller lyst tema. Indlæses som almindeligt script i <head>, så temaet
-// er sat, før siden tegnes. Valget huskes i localStorage, der er hurtigt at læse.
+// Tema: 'dark' (standard), 'light' eller 'system' (følger Windows/Android). Indlæses som
+// almindeligt script i <head>, så temaet er sat, før siden tegnes. Valget huskes i
+// localStorage, der er hurtigt at læse.
 (() => {
   const root = document.documentElement;
-  const read = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
-  // Titellinjen i Windows og statuslinjen på Android følger med
-  const native = (t) => {
-    window.__TAURI__?.window?.getCurrentWindow().setTheme(t).catch(() => {});
+  const media = matchMedia('(prefers-color-scheme: light)');
+  const win = () => window.__TAURI__?.window?.getCurrentWindow();
+  let choice;
+  try { choice = localStorage.getItem('theme'); } catch { /* fx privat tilstand */ }
+  if (!['light', 'system'].includes(choice)) choice = 'dark';
+
+  const apply = () => {
+    const t = choice === 'system' ? (media.matches ? 'light' : 'dark') : choice;
+    root.dataset.theme = t;
+    // Titellinjen i Windows (null = følg systemet) og statuslinjen på Android følger med
+    win()?.setTheme(choice === 'system' ? null : t).catch(() => {});
     window.TorrentryUi?.setLightBars(t === 'light');
   };
-  root.dataset.theme = read() === 'light' ? 'light' : 'dark';
+  media.addEventListener('change', () => { if (choice === 'system') apply(); });
+
   window.Theme = {
-    get: () => root.dataset.theme,
+    get: () => choice,
     set(t) {
-      root.dataset.theme = t;
-      try { localStorage.setItem('theme', t); } catch { /* temaet gælder så kun til appen lukkes */ }
-      native(t);
+      choice = t;
+      try { localStorage.setItem('theme', t); } catch { /* gælder så kun til appen lukkes */ }
+      apply();
     },
   };
-  addEventListener('DOMContentLoaded', () => native(root.dataset.theme));
+  apply();
+  // Pc-vinduet starter skjult (tauri.conf.json), så det ikke blinker mørkt før temaet er sat
+  addEventListener('DOMContentLoaded', () => {
+    apply();
+    requestAnimationFrame(() => win()?.show().catch(() => {}));
+  });
 })();

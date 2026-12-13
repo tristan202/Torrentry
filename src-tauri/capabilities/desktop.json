@@ -2,5 +2,5 @@
   "identifier": "desktop",
   "platforms": ["windows", "macOS", "linux"],
   "windows": ["main"],
-  "permissions": ["updater:default", "core:window:allow-set-theme"]
+  "permissions": ["updater:default", "core:window:allow-set-theme", "core:window:allow-show"]
 }
