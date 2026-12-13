@@ -901,8 +901,9 @@ function wire() {
 
 // Seedgrænser (sat pr. server) håndhæves for alle servere hvert 5. minut, mens Torrentry kører.
 // Før noget fjernes, tæller en besked ned i 30 s; klikkes den, annulleres det.
-// shortcut: annullerede torrents huskes kun til Torrentry lukkes; gem dem i prefs, hvis det irriterer
-const seedSkip = new Set();
+// Annullerede torrents huskes (localStorage), så de ikke tilbydes fjernet igen efter en genstart
+const seedSkip = new Set((() => { try { return JSON.parse(localStorage.getItem('seedSkip')) || []; } catch { return []; } })());
+const saveSkip = () => { try { localStorage.setItem('seedSkip', JSON.stringify([...seedSkip].slice(-500))); } catch { /* huskes så kun til Torrentry lukkes */ } };
 const seedErr = new Map(); // seneste hentefejl pr. server, så den kun vises én gang
 let seedBusy = false;
 async function seedCleanup() {
@@ -941,6 +942,7 @@ function seedCountdown(s, list) {
     el.onclick = () => {
       clearInterval(iv); el.remove();
       for (const t of list) seedSkip.add(t.hash);
+      saveSkip();
       toast(tr('SeedCancelled', { x: what }));
       resolve(false);
     };
