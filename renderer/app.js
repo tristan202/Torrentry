@@ -225,8 +225,12 @@ window.api = {
       if (o.magnets.length || o.files.length) fn({ urls: o.magnets.join('\n'), files: o.files.map((f) => new File([unb64(f.data)], f.name)) });
     };
     window.__TAURI__.event.listen('opened', take);
-    // Android: appen kan være åbnet af et link, mens den lå i baggrunden
-    if (navigator.userAgent.includes('Android')) document.addEventListener('visibilitychange', () => { if (!document.hidden) take(); });
+    // Android: appen kan være åbnet af et link, mens den lå i baggrunden, og
+    // MainActivity sender torrentry-opened, når en delt fil er læst færdig
+    if (navigator.userAgent.includes('Android')) {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) take(); });
+      addEventListener('torrentry-opened', take);
+    }
     take();
   },
   // Magnet-links og http(s)-links, ét pr. linje

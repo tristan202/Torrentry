@@ -16,15 +16,20 @@ import java.io.File
 
 // Delte magnet-links og .torrent-filer lægges i <cacheDir>/opened, som Rusts take_opened tømmer
 class MainActivity : TauriActivity() {
+  private var web: WebView? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // En hentet opdatering er installeret eller opgivet, når appen starter igen
+    if (savedInstanceState == null) File(cacheDir, "update").deleteRecursively()
     // Ikke igen, når aktiviteten genskabes eller startes fra "seneste apps"
     if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handle(intent)
   }
 
   // Brugerfladen kalder window.TorrentryUpdate.install(), når Rusts download_update har hentet APK'en
   override fun onWebViewCreate(webView: WebView) {
+    web = webView
     webView.addJavascriptInterface(Updater(), "TorrentryUpdate")
     webView.addJavascriptInterface(Ui(), "TorrentryUi")
   }
@@ -67,17 +72,22 @@ class MainActivity : TauriActivity() {
       Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
       else -> null
     } ?: return
-    try {
-      val stamp = System.currentTimeMillis()
-      // Kun content:// læses: file:// ville lade andre apps få os til at uploade vores egne private filer
-      when (uri.scheme) {
-        "magnet" -> save("$stamp.magnet", uri.toString().toByteArray())
-        // ... og aldrig fra vores egne providere
-        "content" -> if (uri.authority?.startsWith(packageName) != true) save("$stamp-${torrentName(uri)}", readLimited(uri) ?: return)
+    // Læses uden for hovedtråden: en fil fra fx en sky-app kan være længe om at komme
+    Thread {
+      try {
+        val stamp = System.currentTimeMillis()
+        // Kun content:// læses: file:// ville lade andre apps få os til at uploade vores egne private filer
+        when (uri.scheme) {
+          "magnet" -> save("$stamp.magnet", uri.toString().toByteArray())
+          // ... og aldrig fra vores egne providere
+          "content" -> if (uri.authority?.startsWith(packageName) != true) save("$stamp-${torrentName(uri)}", readLimited(uri) ?: return@Thread)
+        }
+        // Brugerfladen henter den med take_opened (app.js onOpened)
+        runOnUiThread { web?.evaluateJavascript("dispatchEvent(new Event('torrentry-opened'))", null) }
+      } catch (e: Exception) {
+        Log.w("Torrentry", "Delt fil kunne ikke læses: ${e.javaClass.simpleName}")
       }
-    } catch (e: Exception) {
-      Log.w("Torrentry", "Delt fil kunne ikke læses: ${e.javaClass.simpleName}")
-    }
+    }.start()
   }
 
   private fun torrentName(uri: Uri): String {

@@ -1,0 +1,4 @@
+# Linjeskift: LF i repoet; gradlew skal være LF, .bat CRLF
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf

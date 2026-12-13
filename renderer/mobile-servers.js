@@ -63,11 +63,13 @@ export function openEditor(s) {
     const save = q('save');
     if (save.disabled) return;
     save.disabled = true;
-    const r = await api.saveServer(input());
-    if (r.error) { save.disabled = false; return showErr(r.error); }
-    closeSheet();
-    await reloadServers(!s || state.current === r.value.id ? r.value.id : undefined); // ny server vælges; en rettet aktiv server hentes forfra
-    flushOpened();
+    try {
+      const r = await api.saveServer(input());
+      if (r.error) return showErr(r.error);
+      closeSheet();
+      await reloadServers(!s || state.current === r.value.id ? r.value.id : undefined); // ny server vælges; en rettet aktiv server hentes forfra
+      flushOpened();
+    } finally { save.disabled = false; }
   });
   editorEl = el;
   openSheet(el);
