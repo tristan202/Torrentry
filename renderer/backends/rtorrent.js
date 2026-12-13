@@ -136,6 +136,9 @@ class RTorrent {
   async multi(methods, hashes) {
     const calls = [];
     for (const h of hashes) for (const m of methods) calls.push({ methodName: m, params: [h] });
+    return this.calls(calls);
+  }
+  async calls(calls) {
     const res = await this.rpc('system.multicall', [calls]);
     for (const r of res || []) if (r && !Array.isArray(r) && r.faultString) throw new Error(r.faultString);
     return (res || []).map((r) => (Array.isArray(r) ? r[0] : r));
@@ -206,6 +209,45 @@ class RTorrent {
     try { await this.multi(['d.erase'], hashes); } catch {}
     if (failed) return { warn: t('WarnRTRmFailed') + '\n' + failed + '\n' + t('WarnRTLeftBehind') };
     if (skipped) return { warn: t('WarnRTSkipped', { x: skipped }) + '\n' + t('WarnRTRemovedAnyway') };
+    return {};
+  }
+
+  async getLimits() {
+    return { down: num(await this.rpc('throttle.global_down.max_rate')), up: num(await this.rpc('throttle.global_up.max_rate')) };
+  }
+  async setLimits(down, up) {
+    await this.rpc('throttle.global_down.max_rate.set', ['', down]);
+    await this.rpc('throttle.global_up.max_rate.set', ['', up]);
+  }
+  // ruTorrent gemmer label URL-kodet i custom1
+  async setLabel(hashes, label) {
+    await this.calls(hashes.map((h) => ({ methodName: 'd.custom1.set', params: [h, encodeURIComponent(label)] })));
+  }
+  async setPriority(hash, files, prio) {
+    await this.calls([...files.map((i) => ({ methodName: 'f.priority.set', params: [`${hash}:f${i}`, prio] })), { methodName: 'd.update_priorities', params: [hash] }]);
+  }
+  // rTorrent kan ikke selv flytte data: torrenten lukkes, data flyttes med mv på
+  // serveren, mappen rettes, og torrenten startes igen, hvis den kørte
+  async move(hashes, dir) {
+    dir = dir.trim().replace(/\/+$/, '');
+    if (!dir.startsWith('/') || dir.split('/').includes('..')) throw new Error(t('ErrBadDir'));
+    const info = await this.multi(['d.directory', 'd.name', 'd.state', 'd.is_multi_file'], hashes);
+    await this.rpc('execute.throw', ['', 'mkdir', '-p', '--', dir]);
+    let failed = '', skipped = 0;
+    for (let i = 0; i < hashes.length; i++) {
+      const [d, name, st, multi] = info.slice(i * 4, i * 4 + 4).map((v, k) => (k > 1 ? num(v) : str(v)));
+      const path = multi ? d : d.replace(/\/+$/, '') + '/' + name; // d.directory er mappen selv for multi-fil
+      if (path === dir + '/' + name) continue;
+      if (!safeDataPath(path, name)) { skipped++; continue; }
+      try {
+        await this.multi(['d.stop', 'd.close'], [hashes[i]]);
+        await this.rpc('execute.throw', ['', 'mv', '--', path, dir + '/']);
+        await this.rpc('d.directory.set', [hashes[i], dir]); // multi-fil: navnet lægges selv til
+      } catch (e) { failed = e.message; }
+      if (st) try { await this.multi(['d.start'], [hashes[i]]); } catch {}
+    }
+    if (failed) return { warn: t('WarnMoveFailed') + '\n' + failed };
+    if (skipped) return { warn: t('WarnMoveSkipped', { x: skipped }) };
     return {};
   }
 

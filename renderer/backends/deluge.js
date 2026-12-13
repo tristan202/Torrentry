@@ -132,6 +132,35 @@ class Deluge {
     return {};
   }
 
+  // Deluge regner i KiB/s, -1 = ingen grænse
+  async getLimits() {
+    const c = (await this.call('core.get_config_values', [['max_download_speed', 'max_upload_speed']])) || {};
+    const b = (v) => (num(v) > 0 ? Math.round(num(v) * 1024) : 0);
+    return { down: b(c.max_download_speed), up: b(c.max_upload_speed) };
+  }
+  async setLimits(down, up) {
+    const k = (v) => (v > 0 ? v / 1024 : -1);
+    await this.call('core.set_config', [{ max_download_speed: k(down), max_upload_speed: k(up) }]);
+  }
+  // Label-pluginet skal være slået til; labels er med små bogstaver og oprettes efter behov
+  async setLabel(hashes, label) {
+    label = label.toLowerCase();
+    if (label) await this.call('label.add', [label]).catch(() => {}); // findes allerede - ellers fejler set_torrent med en forklaring
+    for (const h of ids(hashes)) await this.call('label.set_torrent', [h, label]);
+  }
+  async move(hashes, dir) {
+    await this.call('core.move_storage', [ids(hashes), dir]);
+    return {};
+  }
+  // Prioriteterne sættes for alle filer på én gang: 0 = spring over, 4 = normal, 7 = høj
+  async setPriority(hash, files, prio) {
+    const h = hash.toLowerCase();
+    const o = (await this.call('core.get_torrent_status', [h, ['file_priorities']])) || {};
+    const p = [...(o.file_priorities || [])];
+    for (const i of files) p[i] = [0, 4, 7][prio];
+    await this.call('core.set_torrent_options', [[h], { file_priorities: p }]);
+  }
+
   options(start, dir) {
     const o = { add_paused: !start };
     if (dir) o.download_location = dir;

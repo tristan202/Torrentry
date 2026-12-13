@@ -7,6 +7,10 @@
 //   addFile(bytes, start, dir)     -> kaster ved fejl
 //   addUrl(url, start, dir)        -> kaster ved fejl
 //   test()                         -> tekst til "Test forbindelse"
+//   getLimits() / setLimits(down, up) -> { down, up } i bytes/s for hele serveren, 0 = ingen grænse
+//   setLabel(hashes, label)        -> '' fjerner label
+//   move(hashes, dir)              -> flytter data på serveren; { warn } som remove()
+//   setPriority(hash, files, prio) -> files = indeks i details('files'), prio 0 spring over / 1 normal / 2 høj
 // Fejl kastes som Error med en oversat besked, klar til at blive vist.
 /* global I18N */
 

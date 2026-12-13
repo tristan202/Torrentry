@@ -128,6 +128,27 @@ class QBittorrent {
     return {};
   }
 
+  async getLimits() {
+    return { down: pos(await this.call('/api/v2/transfer/downloadLimit')), up: pos(await this.call('/api/v2/transfer/uploadLimit')) };
+  }
+  async setLimits(down, up) {
+    await this.cmd('/api/v2/transfer/setDownloadLimit', form({ limit: down }));
+    await this.cmd('/api/v2/transfer/setUploadLimit', form({ limit: up }));
+  }
+  // Label = kategori; den oprettes, hvis den ikke findes (400/409 = findes allerede eller ugyldig,
+  // hvilket setCategory så melder)
+  async setLabel(hashes, label) {
+    if (label) await this.cmd('/api/v2/torrents/createCategory', form({ category: label, savePath: '' })).catch((e) => { if (![400, 409].includes(e.status)) throw e; });
+    await this.cmd('/api/v2/torrents/setCategory', form({ hashes: hashList(hashes), category: label }));
+  }
+  async move(hashes, dir) {
+    await this.cmd('/api/v2/torrents/setLocation', form({ hashes: hashList(hashes), location: dir }));
+    return {};
+  }
+  async setPriority(hash, files, prio) {
+    await this.cmd('/api/v2/torrents/filePrio', form({ hash: hash.toLowerCase(), id: files.join('|'), priority: [0, 1, 7][prio] }));
+  }
+
   // torrents/add kræver multipart/form-data
   async add({ urls, file }, start, dir) {
     const bnd = '----Torrentry' + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');

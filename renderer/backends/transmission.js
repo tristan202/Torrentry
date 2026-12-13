@@ -106,6 +106,31 @@ class Transmission {
     return {};
   }
 
+  // Grænser angives i kB/s; "units" siger, om en kB er 1000 eller 1024 bytes
+  async getLimits() {
+    const a = await this.rpc('session-get', { fields: ['speed-limit-down', 'speed-limit-down-enabled', 'speed-limit-up', 'speed-limit-up-enabled', 'units'] });
+    const k = num(a.units?.['speed-bytes']) || 1000;
+    this.k = k;
+    return { down: a['speed-limit-down-enabled'] ? num(a['speed-limit-down']) * k : 0, up: a['speed-limit-up-enabled'] ? num(a['speed-limit-up']) * k : 0 };
+  }
+  async setLimits(down, up) {
+    if (!this.k) await this.getLimits();
+    const a = { 'speed-limit-down-enabled': down > 0, 'speed-limit-up-enabled': up > 0 };
+    if (down > 0) a['speed-limit-down'] = Math.max(1, Math.round(down / this.k));
+    if (up > 0) a['speed-limit-up'] = Math.max(1, Math.round(up / this.k));
+    await this.rpc('session-set', a);
+  }
+  async setLabel(hashes, label) { await this.rpc('torrent-set', { ids: ids(hashes), labels: label ? [label] : [] }); }
+  async move(hashes, dir) {
+    await this.rpc('torrent-set-location', { ids: ids(hashes), location: dir, move: true });
+    return {};
+  }
+  async setPriority(hash, files, prio) {
+    const a = { ids: ids([hash]), [prio ? 'files-wanted' : 'files-unwanted']: files };
+    if (prio) a[prio === 2 ? 'priority-high' : 'priority-normal'] = files;
+    await this.rpc('torrent-set', a);
+  }
+
   addArgs(key, value, start, dir) {
     const a = { [key]: value, paused: !start };
     if (dir) a['download-dir'] = dir;
