@@ -1,6 +1,7 @@
 /* global I18N, api, Theme */
 'use strict';
 import { esc, STATUS, FILTERS, fmtSize, fmtSpeed, fmtEta, fmtCount, pct, nf } from './format.js';
+import { notifyDone, notifyOn, setNotify } from './notify.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -190,8 +191,9 @@ function renderStatus() {
   $('#sb-status').innerHTML = (s && dot ? `<span class="live-dot ${dot}"></span>` : '') + `<span>${esc(txt)}</span>`;
   $('#sb-sel').textContent = state.sel.size ? tr('SelCount', { n: state.sel.size }) : '';
   const dl = state.torrents.reduce((a, t) => a + t.down, 0), ul = state.torrents.reduce((a, t) => a + t.up, 0);
-  $('#sb-down').innerHTML = s ? `↓ <b>${esc(fmtSize(dl))}/s</b>` : '';
-  $('#sb-up').innerHTML = s ? `↑ <b>${esc(fmtSize(ul))}/s</b>` : '';
+  const lim = (v) => (state.limits?.[v] > 0 ? ` <small>${esc(tr('LimMax', { x: fmtSpeed(state.limits[v]) }))}</small>` : '');
+  $('#sb-down').innerHTML = s ? `↓ <b>${esc(fmtSize(dl))}/s</b>${lim('down')}` : '';
+  $('#sb-up').innerHTML = s ? `↑ <b>${esc(fmtSize(ul))}/s</b>${lim('up')}` : '';
   $('#sb-count').textContent = s ? tr('StatusTorrents', { x: state.torrents.length }) : '';
 }
 
@@ -245,8 +247,8 @@ function detailsHtml(t) {
       `<tr><td class="mono">${esc(x.ip)}</td><td class="num">${x.port}</td><td>${esc(x.client)}</td><td class="num">${nf(x.progress, 0)} %</td><td class="num">${esc(fmtSpeed(x.down))}</td><td class="num">${esc(fmtSpeed(x.up))}</td></tr>`));
   }
   const prio = ['PrioSkip', 'PrioNormal', 'PrioHigh'];
-  return dtable([['ColPath'], ['ColSize', 100, 1], ['ColProgress', 180], ['ColPriority', 110]], d.data.map((x) =>
-    `<tr><td title="${esc(x.path)}">${esc(x.path)}</td><td class="num">${esc(fmtSize(x.size))}</td><td>${progCell(x.progress, x.progress >= 100 ? 'ok' : x.priority === 0 ? 'idle' : '')}</td><td class="prio-${x.priority}">${esc(plain(prio[x.priority]))}</td></tr>`));
+  return dtable([['ColPath'], ['ColSize', 100, 1], ['ColProgress', 180], ['ColPriority', 110]], d.data.map((x, i) =>
+    `<tr data-f="${i}" title="${esc(tr('PrioTip'))}"><td title="${esc(x.path)}">${esc(x.path)}</td><td class="num">${esc(fmtSize(x.size))}</td><td>${progCell(x.progress, x.progress >= 100 ? 'ok' : x.priority === 0 ? 'idle' : '')}</td><td class="prio-${x.priority}">${esc(plain(prio[x.priority]))}</td></tr>`));
 }
 function renderDetails() {
   for (const b of $$('#det-tabs button')) b.classList.toggle('on', b.dataset.tab === ui.tab);
@@ -311,6 +313,7 @@ async function poll() {
       state.conn = 'ok';
       state.error = '';
       state.torrents = r.value.torrents;
+      notifyDone(id, state.torrents, tr);
       const have = new Set(state.torrents.map((t) => t.hash));
       for (const x of [...state.sel]) if (!have.has(x)) state.sel.delete(x);
       if (det) state.det = { kind: det.kind, hash: det.hash, data: r.value.details, error: r.value.detailsError };
@@ -330,9 +333,18 @@ function selectServer(id) {
   state.det = { kind: null, hash: null, data: null, error: null };
   state.conn = id ? 'connecting' : 'idle';
   state.error = '';
+  state.limits = null;
   api.setSelected(id);
   renderAll();
   poll();
+  loadLimits();
+}
+// Grænserne vises i statuslinjen; kan de ikke hentes, vises de bare ikke
+async function loadLimits() {
+  const id = state.current;
+  if (!id) return;
+  const r = await api.getLimits(id);
+  if (id === state.current) { state.limits = r.value || null; renderStatus(); }
 }
 
 async function loadServers() {
@@ -432,6 +444,64 @@ async function magnetDialog(prefill = '') {
   reportAdd(await api.addUrls(state.current, text, opts));
 }
 
+// Ét tekstfelt; giver teksten eller null ved Annuller
+async function askText(title, label, value) {
+  const v = await openModal({
+    title, wide: true,
+    body: `<div class="field"><label>${esc(plain(label))}<input id="ask-text" spellcheck="false" value="${esc(value)}" /></label></div>`,
+    buttons: [{ label: plain('BtnCancel'), v: null }, { label: plain('BtnSave'), v: 'ok', cls: 'btn-primary' }],
+    focus: '#ask-text',
+  });
+  return v === 'ok' ? $('#ask-text').value.trim() : null;
+}
+// Mappen, torrenten ligger i (dir er for nogle klienter selve torrent-mappen)
+const parentDir = (t) => (t.dir.endsWith('/' + t.name) ? t.dir.slice(0, -t.name.length - 1) : t.dir);
+async function editSelected(kind) {
+  const hashes = selectedHashes();
+  const t = state.torrents.find((x) => x.hash === hashes[0]);
+  if (!t) return;
+  const v = kind === 'label'
+    ? await askText(plain('MenuLabel'), 'LabelText', t.label)
+    : await askText(plain('MenuMove'), 'MoveText', parentDir(t));
+  if (v === null || (kind === 'move' && !v)) return;
+  const r = kind === 'label' ? await api.setLabel(state.current, hashes, v) : await api.move(state.current, hashes, v);
+  if (r.error) toast(`${plain('LblError')}: ${r.error}`, 'error');
+  else if (r.value?.warn) openModal({ title: plain('MenuMove'), body: `<p class="warn">${esc(r.value.warn)}</p>`, buttons: [{ label: plain('BtnClose'), v: 'ok', cls: 'btn-primary' }] });
+  poll();
+}
+async function limitsDialog() {
+  const id = state.current;
+  if (!id) return;
+  const cur = state.limits || { down: 0, up: 0 };
+  const kb = (b) => Math.round(b / 1024);
+  const v = await openModal({
+    title: plain('LimTitle'),
+    body: `<div class="field">
+      <label>${esc(plain('LimDown'))}<input id="lim-down" type="number" min="0" step="1" value="${kb(cur.down)}" /></label>
+      <label>${esc(plain('LimUp'))}<input id="lim-up" type="number" min="0" step="1" value="${kb(cur.up)}" /></label>
+      <p class="note">${esc(tr('LimHint'))}</p></div>`,
+    buttons: [{ label: plain('BtnCancel'), v: null }, { label: plain('BtnSave'), v: 'ok', cls: 'btn-primary' }],
+    focus: '#lim-down',
+  });
+  if (v !== 'ok') return;
+  const b = (sel) => Math.max(0, Math.round(Number($(sel).value) || 0)) * 1024;
+  const r = await api.setLimits(id, b('#lim-down'), b('#lim-up'));
+  if (r.error) toast(`${plain('LblError')}: ${r.error}`, 'error');
+  loadLimits();
+}
+function fileCtx(i, x, y) {
+  const h = firstSel();
+  if (!h) return;
+  showCtx(['PrioSkip', 'PrioNormal', 'PrioHigh'].map((k, prio) => ({
+    label: plain(k), check: state.det.data?.[i]?.priority === prio,
+    run: async () => {
+      const r = await api.setPriority(state.current, h, [i], prio);
+      if (r.error) toast(`${plain('LblError')}: ${r.error}`, 'error');
+      poll();
+    },
+  })), x, y);
+}
+
 async function testDialog(s) {
   const p = openModal({
     title: `${s.name || plain('SrvNew')} – ${plain('BtnTest')}`,
@@ -472,6 +542,8 @@ function settingsMenu(el) {
       },
     },
     { label: plain('CheckNow'), run: () => checkUpdate(true) },
+    '-',
+    { label: plain('NotifyDone'), check: notifyOn(), run: () => setNotify(!notifyOn()) },
     '-',
     { label: plain('Theme'), disabled: true },
     ...['dark', 'light', 'system'].map((k) => ({ label: plain(THEMES[k]), check: Theme.get() === k, run: () => Theme.set(k) })),
@@ -534,6 +606,9 @@ function rowCtx(x, y) {
     '-',
     { label: plain('MenuStartAll'), disabled: !all, run: () => doAction('start', true) },
     { label: plain('MenuStopAll'), disabled: !all, run: () => doAction('stop', true) },
+    '-',
+    { label: plain('MenuLabel'), disabled: !any, run: () => editSelected('label') },
+    { label: plain('MenuMove'), disabled: !any, run: () => editSelected('move') },
     '-',
     { label: plain('MenuDelTorrent'), disabled: !any, run: () => removeSelected(false) },
     { label: plain('MenuDelData'), danger: true, disabled: !any, run: () => removeSelected(true) },
@@ -795,6 +870,13 @@ function wire() {
     e.preventDefault();
     rowCtx(e.clientX, e.clientY);
   });
+  $('#det-body').addEventListener('contextmenu', (e) => {
+    const row = e.target.closest('tr[data-f]');
+    if (!row) return;
+    e.preventDefault();
+    fileCtx(Number(row.dataset.f), e.clientX, e.clientY);
+  });
+  for (const el of [$('#sb-down'), $('#sb-up')]) el.addEventListener('click', limitsDialog);
   wrap.addEventListener('keydown', (e) => {
     const hs = state.shown.map((r) => r.h);
     if (!hs.length) return;

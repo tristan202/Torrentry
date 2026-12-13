@@ -199,6 +199,11 @@ window.api = {
   }),
   action: wrap(async (id, act, hashes) => (await client(id)).action(act, hashes)),
   remove: wrap(async (id, hashes, withData) => (await client(id)).remove(hashes, withData)),
+  getLimits: wrap(async (id) => (await client(id)).getLimits()),
+  setLimits: wrap(async (id, down, up) => (await client(id)).setLimits(down, up)),
+  setLabel: wrap(async (id, hashes, label) => (await client(id)).setLabel(hashes, label)),
+  move: wrap(async (id, hashes, dir) => (await client(id)).move(hashes, dir)),
+  setPriority: wrap(async (id, hash, files, prio) => (await client(id)).setPriority(hash, files, prio)),
 
   // .torrent-filer som File-objekter; uden filer vises en filvælger
   addFiles: wrap(async (id, files, opts = {}) => {

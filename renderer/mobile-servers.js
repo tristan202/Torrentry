@@ -1,7 +1,8 @@
 // Telefonskærmen: tandhjulsmenu (servere, sprog, om) og server-editor. Spejler pc-udgavens editor.
 /* global I18N, Theme */
 import { esc } from './format.js';
-import { state, openSheet, closeSheet, toast, sheetEl, head, closeClick, confirmSheet, reloadServers, relang, flushOpened, checkUpdate } from './mobile.js';
+import { state, openSheet, closeSheet, toast, sheetEl, head, closeClick, confirmSheet, reloadServers, relang, flushOpened, checkUpdate, openLimits } from './mobile.js';
+import { notifyOn, setNotify } from './notify.js';
 
 const api = window.api;
 const tr = (k, v) => I18N.t(k, v);
@@ -82,6 +83,8 @@ export function openSettings() {
     <div class="sec">${esc(plain('SrvTitle'))}</div>
     ${state.servers.map((s) => `<button class="btn left" data-edit="${esc(s.id)}">${esc(s.name)}</button>`).join('')}
     <button class="btn btn-primary" data-new>${esc(plain('SrvNew'))}</button>
+    ${state.current ? `<button class="btn" data-limits>${esc(plain('LimTitle'))}</button>` : ''}
+    <label class="check"><input type="checkbox" data-notify ${notifyOn() ? 'checked' : ''} /> <span>${esc(plain('NotifyDone'))}</span></label>
     <div class="sec">${esc(plain('MenuLanguage'))}</div>
     <div class="langs">${Object.entries(I18N.LANGS).map(([k, n]) => `<button class="btn ${k === I18N.lang ? 'btn-primary' : ''}" data-lang="${k}">${esc(n)}</button>`).join('')}</div>
     <div class="sec">${esc(plain('Theme'))}</div>
@@ -89,6 +92,7 @@ export function openSettings() {
     <div class="sec">${esc(tr('AboutTitle', { x: 'Torrentry' }))}</div><p>${esc(state.info?.version || '')}</p>
     <label class="check"><input type="checkbox" data-auto ${state.info?.autoUpdate ? 'checked' : ''} /> <span>${esc(plain('AutoUpdate'))}</span></label>
     <button class="btn" data-check>${esc(plain('CheckNow'))}</button></div>`);
+  el.querySelector('[data-notify]').addEventListener('change', (e) => setNotify(e.target.checked));
   el.querySelector('[data-auto]').addEventListener('change', (e) => {
     state.info.autoUpdate = e.target.checked;
     api.setAutoUpdate(e.target.checked);
@@ -97,6 +101,7 @@ export function openSettings() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.check !== undefined) { closeSheet(); checkUpdate(true); }
+    else if (b.dataset.limits !== undefined) openLimits();
     else if (b.dataset.theme) { Theme.set(b.dataset.theme); openSettings(); }
     else if (b.dataset.new !== undefined) openEditor(null);
     else if (b.dataset.edit) openEditor(state.servers.find((s) => s.id === b.dataset.edit));

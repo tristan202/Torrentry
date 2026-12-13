@@ -4,6 +4,7 @@
 /* global I18N */
 import { openEditor, openSettings } from './mobile-servers.js';
 import { FILTERS, STATUS, esc, nf, fmtSize, fmtSpeed, fmtEta, fmtCount, pct } from './format.js';
+import { notifyDone } from './notify.js';
 
 const POLL_MS = 3000;
 const api = window.api;
@@ -118,7 +119,8 @@ function sheetBody(t, d) {
   if (d.tab === 'trackers') {
     return d.data.map((x) => `<div class="item"><div class="u">${esc(x.url)}</div><div class="sub"><span>${esc(plain(x.enabled ? 'TrkEnabled' : 'TrkDisabled'))}</span><span>${esc(plain('ColSeeds'))} ${x.seeds}</span><span>${esc(plain('ColPeers'))} ${x.peers}</span><span>${esc(plain('ColDownloads'))} ${x.downloads}</span></div></div>`).join('');
   }
-  return d.data.map((x) => `<div class="item"><div class="u">${esc(x.path)}</div><div class="sub"><span>${esc(fmtSize(x.size))}</span><span>${esc(plain(PRIO[x.priority] || 'PrioNormal'))}</span></div>${bar(x.progress, x.progress >= 100 ? 'ok' : x.priority === 0 ? 'idle' : '')}</div>`).join('');
+  return d.data.map((x, i) => `<div class="item"><div class="u">${esc(x.path)}</div><div class="sub"><span>${esc(fmtSize(x.size))}</span></div>${bar(x.progress, x.progress >= 100 ? 'ok' : x.priority === 0 ? 'idle' : '')}
+    <div class="prio-pick">${PRIO.map((k, p) => `<button class="${p === x.priority ? 'on' : ''}" data-prio="${i}:${p}">${esc(plain(k))}</button>`).join('')}</div></div>`).join('');
 }
 function renderSheet() {
   const d = state.det;
@@ -137,12 +139,20 @@ function openDetails(hash) {
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) return closeSheet();
     if (e.target.closest('[data-actions]')) return openActions(state.det.hash);
+    const pb = e.target.closest('[data-prio]');
+    if (pb) return setPrio(state.det, ...pb.dataset.prio.split(':').map(Number));
     const b = e.target.closest('[data-tab]');
     if (b && state.det) { state.det.tab = b.dataset.tab; renderSheet(); poll(); }
   });
   applyI18nIn(el);
   openSheet(el);
   renderSheet();
+}
+async function setPrio(d, i, prio) {
+  if (d.data?.[i]) d.data[i].priority = prio; // vises med det samme; næste hentning bekræfter
+  renderSheet();
+  errToast(await api.setPriority(state.current, d.hash, [i], prio));
+  poll();
 }
 function applyI18nIn(el) {
   for (const b of el.querySelectorAll('[data-i18n-title]')) { b.title = plain(b.dataset.i18nTitle); b.setAttribute('aria-label', b.title); }
@@ -184,6 +194,38 @@ function openAdd() {
   openSheet(el);
 }
 
+// Formular med felterne [{ id, label, value, type }]; giver { id: værdi } eller null
+export async function askSheet(title, fields, note = '') {
+  const el = sheetEl(`${head(title)}<div class="form">${fields.map((f) => `<label>${esc(plain(f.label))}<input data-f="${f.id}" type="${f.type || 'text'}" ${f.type === 'number' ? 'inputmode="numeric" min="0"' : 'spellcheck="false" autocapitalize="off"'} value="${esc(f.value)}" /></label>`).join('')}
+    ${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="row"><button class="btn" data-cancel>${esc(plain('BtnCancel'))}</button><button class="btn btn-primary" data-ok>${esc(plain('BtnSave'))}</button></div></div>`);
+  closeClick(el, (e) => {
+    if (e.target.closest('[data-ok]')) closeSheet(Object.fromEntries([...el.querySelectorAll('[data-f]')].map((x) => [x.dataset.f, x.value.trim()])));
+    else if (e.target.closest('[data-cancel]')) closeSheet();
+  });
+  return (await openSheet(el)) || null;
+}
+const parentDir = (t) => (t.dir.endsWith('/' + t.name) ? t.dir.slice(0, -t.name.length - 1) : t.dir);
+async function editTorrent(t, kind) {
+  const v = kind === 'label'
+    ? await askSheet(plain('MenuLabel'), [{ id: 'v', label: 'LabelText', value: t.label }])
+    : await askSheet(plain('MenuMove'), [{ id: 'v', label: 'MoveText', value: parentDir(t) }]);
+  if (!v || (kind === 'move' && !v.v)) return;
+  const r = kind === 'label' ? await api.setLabel(state.current, [t.hash], v.v) : await api.move(state.current, [t.hash], v.v);
+  if (!errToast(r) && r.value?.warn) toast(r.value.warn, 'error', 10000);
+  poll();
+}
+export async function openLimits() {
+  const id = state.current;
+  if (!id) return toast(plain('MsgSelectServer'));
+  const r = await api.getLimits(id);
+  if (errToast(r)) return;
+  const kb = (b) => String(Math.round(b / 1024));
+  const v = await askSheet(plain('LimTitle'), [{ id: 'down', label: 'LimDown', value: kb(r.value.down), type: 'number' }, { id: 'up', label: 'LimUp', value: kb(r.value.up), type: 'number' }], tr('LimHint'));
+  if (!v) return;
+  const b = (s) => Math.max(0, Math.round(Number(s) || 0)) * 1024;
+  if (!errToast(await api.setLimits(id, b(v.down), b(v.up)))) toast(plain('LimTitle') + ' ✓', 'ok');
+}
+
 // Giver true, hvis brugeren bekræfter; tilbage-knappen og Annuller giver false
 export async function confirmSheet(title, body, label) {
   const el = sheetEl(`${head(title)}<div class="form">${body}<div class="row"><button class="btn" data-cancel>${esc(plain('BtnCancel'))}</button><button class="btn btn-danger" data-confirm>${esc(plain(label))}</button></div></div>`);
@@ -208,12 +250,13 @@ function openActions(hash) {
   if (!t) return;
   closeSheet(); // lukker evt. detaljearket (og nulstiller state.det), før handlingsarket åbnes
   const item = (a, key, cls = '') => `<button class="btn ${cls}" data-act="${a}">${esc(plain(key))}</button>`;
-  const el = sheetEl(`${head(t.name)}<div class="menu">${item('start', 'MenuStart')}${item('stop', 'MenuStop')}${item('recheck', 'MenuRecheck')}${item('remove', 'MenuDelTorrent', 'danger')}${item('delete', 'MenuDelData', 'danger')}</div>`);
+  const el = sheetEl(`${head(t.name)}<div class="menu">${item('start', 'MenuStart')}${item('stop', 'MenuStop')}${item('recheck', 'MenuRecheck')}${item('label', 'MenuLabel')}${item('move', 'MenuMove')}${item('remove', 'MenuDelTorrent', 'danger')}${item('delete', 'MenuDelData', 'danger')}</div>`);
   closeClick(el, async (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (!a) return;
     closeSheet();
     if (a === 'remove' || a === 'delete') return removeTorrent(t, a === 'delete');
+    if (a === 'label' || a === 'move') return editTorrent(t, a);
     errToast(await api.action(state.current, a, [hash]));
     poll();
   });
@@ -253,6 +296,7 @@ export async function poll() {
     if (r.error) { state.conn = 'error'; state.error = r.error; } else {
       state.conn = 'ok'; state.error = '';
       state.torrents = r.value.torrents;
+      notifyDone(id, state.torrents, tr);
       if (det && state.det === d) Object.assign(d, { kind: det.kind, data: r.value.details, error: r.value.detailsError });
     }
     renderAll();

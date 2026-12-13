@@ -234,7 +234,9 @@ svg.fill { fill: currentColor; stroke: none; }
 /* ---------- Statuslinje ---------- */
 #statusbar { display: flex; align-items: center; gap: 18px; height: 28px; padding: 0 14px; background: var(--sidebar); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; flex-shrink: 0; white-space: nowrap; }
 #sb-status { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#sb-down, #sb-up { font-variant-numeric: tabular-nums; min-width: 92px; }
+#sb-down, #sb-up { font-variant-numeric: tabular-nums; min-width: 92px; cursor: pointer; }
+#sb-down small, #sb-up small { color: var(--muted); }
+#sb-down:hover b, #sb-up:hover b { text-decoration: underline; }
 #sb-down b { color: var(--accent); font-weight: 600; }
 #sb-up b { color: var(--ok); font-weight: 600; }
 
@@ -259,6 +261,7 @@ svg.fill { fill: currentColor; stroke: none; }
 label.check { flex-direction: row !important; align-items: center; gap: 8px !important; color: var(--text) !important; font-size: 13px !important; }
 input[type=checkbox] { accent-color: var(--accent); }
 .hint { color: var(--warn); font-size: 12px; margin: 0; }
+.note { color: var(--muted); font-size: 12px; margin: 0; }
 .form-error { color: var(--bad-text); margin: 0; font-size: 12.5px; white-space: pre-line; }
 .panel-foot { position: sticky; bottom: 0; background: var(--panel); display: flex; gap: 8px; padding: 14px 0 18px; margin-top: auto; border-top: 1px solid var(--border); }
 

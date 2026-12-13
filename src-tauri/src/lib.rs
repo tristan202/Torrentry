@@ -380,7 +380,9 @@ fn set_tray(app: AppHandle, minimize: bool, close: bool, show_label: String, qui
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let b = tauri::Builder::default().manage(Pending(Mutex::new(Opened::default())));
+    let b = tauri::Builder::default()
+        .manage(Pending(Mutex::new(Opened::default())))
+        .plugin(tauri_plugin_notification::init());
     #[cfg(mobile)]
     let b = b.invoke_handler(tauri::generate_handler![http, read_data, write_data, secret_get, secret_set, take_opened, download_update]);
     #[cfg(desktop)]
