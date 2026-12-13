@@ -208,7 +208,7 @@ function openActions(hash) {
   if (!t) return;
   closeSheet(); // lukker evt. detaljearket (og nulstiller state.det), før handlingsarket åbnes
   const item = (a, key, cls = '') => `<button class="btn ${cls}" data-act="${a}">${esc(plain(key))}</button>`;
-  const el = sheetEl(`${head(t.name)}<div class="menu">${item('start', 'MenuStart')}${item('stop', 'MenuStop')}${item('remove', 'MenuDelTorrent', 'danger')}${item('delete', 'MenuDelData', 'danger')}</div>`);
+  const el = sheetEl(`${head(t.name)}<div class="menu">${item('start', 'MenuStart')}${item('stop', 'MenuStop')}${item('recheck', 'MenuRecheck')}${item('remove', 'MenuDelTorrent', 'danger')}${item('delete', 'MenuDelData', 'danger')}</div>`);
   closeClick(el, async (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (!a) return;
